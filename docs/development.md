@@ -33,7 +33,8 @@ Node 24 (`mise` or `.nvmrc`), npm.
 | `npm run check:portable` | Fail on test lines that pass on Linux but not on macOS or Windows: Ctrl where macOS uses Cmd, Cmd+←/→ (by line on macOS), fixture paths expected with `/`, GNU-only tools; `portable: <reason>` in a comment keeps one (`scripts/check-portable-tests.mjs`) |
 | `npm run check:styles` | Fail on a px text size, a px spacing of 2 px or more, a px corner or a colour literal in `src/renderer/styles/app.css`: use the tokens in `tokens.css` (ADR-032), or say why on the line with `/* literal: … */` (`scripts/check-styles.mjs`) |
 | `npm run check` | Typecheck, boundaries, the exports, docs, portable-tests and styles checks, and tests: run it before every commit |
-| `npm run preflight` | CI's Linux job on this machine (audit, check, build and bundle check, e2e, no-network, perf, package, verify), then the e2e specs changed since the last push, 3 times each (the whole suite once more when a test helper changed): run it before every push, and only then |
+| `npm run preflight` | The quick checks (dependencies, audit, check without styles, build and bundle check), then the e2e specs changed since `main`, 3 times each (the whole suite once more when a test helper changed): run it before pushing a branch for a pull request, where CI runs the rest |
+| `npm run preflight:full` | All of CI's Linux checks on this machine: the above, the whole e2e suite, no-network, perf, package and verify. For a release's version commit, and for changes to the test helpers or the packaging |
 | `sh scripts/render-icons.sh` | Render the app icon PNGs from `packaging/icons/*.svg` after changing them (needs `rsvg-convert`: `librsvg2-bin`) |
 
 On Ubuntu 24.04+, unprivileged user namespaces are restricted, so the development Electron binary
@@ -169,13 +170,14 @@ it" comments. Moving an issue to another release changes its milestone, with a o
 - **Claiming**: the issue is assigned to the maintainer when work starts (agents working for the maintainer
   do this too) and unassigned when work on it stops (parked, blocked, or handed back), not when a session
   ends.
-- **Work in progress** stays in the working tree or in local commits until it passes the preflight; nothing
-  is pushed half done. Context for the next session goes in the working plan, never in a status comment.
+- **Work in progress** happens on a branch (one per issue, or per small group of related issues). It is pushed
+  and its pull request opened once it passes the preflight; nothing half done is merged. Context for the next
+  session goes in the working plan, never in a status comment.
 
 **Starting a session**, in this order; nothing else needs a handoff note:
 
-1. `git status -sb`: uncommitted changes or commits not yet pushed are work in progress; finish or push them
-   first.
+1. `git status -sb` and `gh pr list --author @me`: uncommitted changes, commits not yet pushed and open pull
+   requests are work in progress; finish them first.
 2. The issues assigned to the maintainer (`gh issue list --assignee @me`): claimed work, to continue.
 3. The working plan's status, if a release has one: the release's order of work, its evidence, and the
    maintainer's calls that don't belong in a public issue.
@@ -186,11 +188,11 @@ it" comments. Moving an issue to another release changes its milestone, with a o
 changes things. One fact per comment, a few lines; never restate the issue or report status. A decision
 that changes the design is an ADR, and the comment links it.
 
-**Closing.** The commit on `main` that resolves an issue says so in its footer: `Fixes #72` for a bug,
-`Closes #72` otherwise. An issue closed without code is closed as *not planned* with one line why; a
-duplicate links the other issue. Done means: the issue's *Done when* is met, on `main`, CI green, a
+**Closing.** The commit that resolves an issue says so in its footer: `Fixes #72` for a bug, `Closes #72`
+otherwise; it closes the issue when its pull request merges. An issue closed without code is closed as *not planned* with one line why; a
+duplicate links the other issue. Done means: the issue's *Done when* is met, merged into `main` with CI green, a
 regression test for a bug, and the [change checklist](#change-checklist). For an issue labelled `platform: macos` or `platform: windows`, also a
-green *Platforms* run on the fixing commit ([Before pushing](#before-pushing)); for `platform: x11`, a manual
+green *Platforms* run on the fixing pull request ([Before pushing](#before-pushing)); for `platform: x11`, a manual
 check on the reference platform under X11. A comment on the closed issue links the run or states the check
 (agents draft it, as any post).
 
@@ -200,30 +202,34 @@ none, and the milestone closes; [RELEASING](RELEASING.md) has the order. A
 version is **released** once its GitHub release is published (RELEASING step 9); apt users get it when the
 Pages deploy after it is green (step 11). A closed issue alone means on `main`, not released.
 
-**Pull requests.** galeo takes issues from anyone, not code: outside pull requests aren't accepted yet
-(CONTRIBUTING), and one that arrives is closed with a pointer to CONTRIBUTING. The maintainer commits
-straight to `main` and pushes after the preflight ([Before pushing](#before-pushing)), which keeps CI
-minutes down; pull requests will come in with outside contributions. Dependabot's updates are
-applied by hand on `main`, one commit each, and its pull request is closed; CI skips Dependabot's pull
-requests, and docs-only pushes.
+**Pull requests.** Every change reaches `main` through a pull request: nothing is pushed to `main` directly.
+CI runs on the pull request, and the `main` ruleset merges it only when the required check, *CI*, is green and
+the branch is up to date with `main`, so the merged tree is the one checked; CI doesn't run again after the
+merge. Pull requests are rebase-merged: each commit lands on `main` as written (Conventional Commits, checked
+again in the pull request), history stays linear, and the branch is deleted. galeo takes issues from anyone,
+not code: outside pull requests aren't accepted yet (CONTRIBUTING), and one that arrives is closed with a
+pointer to CONTRIBUTING. Dependabot's updates are applied by hand, one commit each, and its pull request is
+closed.
 
 **Agents** follow this section and act through the maintainer's account (`gh`). They draft issues,
 comments, closes, labels and milestone changes, and post them only after the maintainer approves: every
 post is public. Assigning or unassigning an issue when work on it starts or stops needs no approval.
-Pushing needs the maintainer's approval each time, after the preflight; agents open no pull requests.
+Agents push branches and open pull requests after the preflight; merging is the maintainer's.
 They also ask first before adding a dependency not in [dependencies](dependencies.md), departing from an
 accepted ADR, or changing the repository's settings or visibility.
 
 ## Before pushing
 
-Run `npm run preflight` and push only when it ends with "all green". On a busy machine it may end
-with "all green except the performance smoke": push then only if its medians are close to the ones
-recorded before, since CI's runner is faster. A push to `main` runs CI on Linux only. macOS and Windows
-run in the *Platforms* workflow (`.github/workflows/platforms.yml`, ADR-027). Its runs are long and its
-jobs queue (the free plan runs at most five macOS jobs at once), so it runs only when a commit is pushed
-to the `ci/platforms` branch (`git push --force origin
-HEAD:ci/platforms`; the branch only points at the commit under test, nothing is committed on it), when
-started by hand, and in the release workflow. One run shows every failure: packaging jobs for the four
+Run `npm run preflight` and push the branch only when it ends with "all green". `npm run preflight:full` runs
+all of CI's Linux checks here instead; on a busy machine it may end with "all green except the performance
+smoke", which CI's faster runner settles. A pull request runs CI on Linux only, as parallel jobs: checks and
+unit tests, the end-to-end suite in two shards, the demo, no-network and performance tests, and the packages; a
+change to `docs/` and top-level Markdown files only runs the docs check. macOS and Windows run in the
+*Platforms* workflow (`.github/workflows/platforms.yml`, ADR-027). Its runs are long and its jobs queue (at
+most five macOS jobs at once), so it runs on a pull request only when it carries the `platforms` label (add it
+when the change touches platform code, packaging or keys; each push to it runs again), when a commit is pushed
+to the `ci/platforms` branch (`git push --force origin HEAD:ci/platforms`; the branch only points at the commit
+under test, nothing is committed on it), when started by hand, and in the release workflow. One run shows every failure: packaging jobs for the four
 builds, and the end-to-end suite split across three jobs per system, each test tried twice so a flake shows
 as flaky. After fixing, run it by hand with `rerun_of` set to that run's id: it runs only the end-to-end
 tests that failed there (`grep` narrows it to a title instead). Gather platform fixes into one run.
