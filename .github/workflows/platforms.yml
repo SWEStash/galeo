@@ -1,8 +1,8 @@
 name: Platforms
 
-# The macOS and Windows previews (ADR-027). Their minutes come from a quota, so this never runs on a
-# push to main: only on a push to ci/platforms (a pointer to the commit under test), by hand, and
-# from the release workflow, where a failure stops the release.
+# The macOS and Windows previews (ADR-027). They take long and their macOS jobs queue, so this never runs on
+# every pull request: only on one labelled `platforms` (each push to it runs again), on a push to ci/platforms (a
+# pointer to the commit under test), by hand, and from the release workflow, where a failure stops the release.
 #
 # One run shows everything: packaging jobs (unit tests, build, package, package checks) for all four
 # builds, and the end-to-end suite split across three jobs on one architecture per system; a failed
@@ -11,6 +11,8 @@ name: Platforms
 # release workflow with `release`, its package jobs build from the lockfile alone (no npm cache) and
 # hand their packages over for the release.
 on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
   push:
     branches: [ci/platforms]
   workflow_dispatch:
@@ -46,7 +48,10 @@ permissions:
   actions: read
 
 concurrency:
-  group: platforms-${{ github.ref }}
+  # Adding some other label starts a run that does nothing: it gets a group of its own, so it cancels nothing.
+  group: >-
+    platforms-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'platforms'
+    && format('-{0}', github.run_id) || '' }}
   # A called workflow sees its caller's event, so the release is told apart by its input.
   cancel-in-progress: ${{ !inputs.release }}
 
@@ -56,6 +61,11 @@ env:
 jobs:
   matrix:
     name: Choose jobs
+    # On a pull request, only when it carries the label; adding another label doesn't start a run.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'platforms') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'platforms'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
