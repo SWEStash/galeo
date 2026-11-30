@@ -39,6 +39,9 @@ npm run check:exports
 step 'docs references'
 npm run check:docs
 
+step 'dependencies doc'
+npm run check:deps
+
 step 'tests portable to macOS and Windows'
 npm run check:portable
 
