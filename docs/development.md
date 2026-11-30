@@ -29,6 +29,7 @@ Node 24 (`mise` or `.nvmrc`), npm.
 | `npm run check:bundle` | After `npm run build`: what the window and the render worker load up front, failing if KaTeX, Shiki, CodeMirror, Mermaid, DOMPurify or the MDX parser is among it (they load with the first document that needs them) |
 | `npm run check:exports` | Fail on an export in `src/` that no other file imports: drop the `export`, or the code if nothing uses it; exports only tests import are allowed (`scripts/check-exports.mjs`) |
 | `npm run check:demo` | After `npm run build:demo`: fail on source maps in `out/demo` or a demo over 24 MB (`scripts/demo-size.mjs`) |
+| `npm run check:deps` | Check that [dependencies](dependencies.md) lists every package in `package.json` and every Action pinned in the workflows, at the version in use (`scripts/check-dependencies.mjs`) |
 | `npm run check:docs` | Check the docs' relative links and `#anchors`, ADR and SR ids, and repository paths in code spans (`scripts/check-docs.mjs`; web links are never fetched) |
 | `npm run check:portable` | Fail on test lines that pass on Linux but not on macOS or Windows: Ctrl where macOS uses Cmd, Cmd+←/→ (by line on macOS), fixture paths expected with `/`, GNU-only tools; `portable: <reason>` in a comment keeps one (`scripts/check-portable-tests.mjs`) |
 | `npm run check:styles` | Fail on a px text size, a px spacing of 2 px or more, a px corner or a colour literal in `src/renderer/styles/app.css`: use the tokens in `tokens.css` (ADR-032), or say why on the line with `/* literal: … */` (`scripts/check-styles.mjs`) |
