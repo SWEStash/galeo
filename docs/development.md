@@ -209,8 +209,9 @@ the branch is up to date with `main`, so the merged tree is the one checked; CI 
 merge. Pull requests are rebase-merged: each commit lands on `main` as written (Conventional Commits, checked
 again in the pull request), history stays linear, and the branch is deleted. galeo takes issues from anyone,
 not code: outside pull requests aren't accepted yet (CONTRIBUTING), and one that arrives is closed with a
-pointer to CONTRIBUTING. Dependabot's updates are applied by hand, one commit each, and its pull request is
-closed.
+pointer to CONTRIBUTING. Dependabot's pull requests are checked and merged like any other, with the
+dependencies doc brought up to date on their branch ([RELEASING](RELEASING.md), *Keeping Electron and
+dependencies current*).
 
 **Agents** follow this section and act through the maintainer's account (`gh`). They draft issues,
 comments, closes, labels and milestone changes, and post them only after the maintainer approves: every
