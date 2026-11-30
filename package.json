@@ -39,7 +39,8 @@
     "test:perf": "playwright test --project=perf",
     "site:screenshots": "playwright test --project=screenshots tests/screenshots/site.spec.ts tests/screenshots/demo-still.spec.ts",
     "headless": "sh scripts/headless.sh",
-    "preflight": "sh scripts/preflight.sh"
+    "preflight": "sh scripts/preflight.sh",
+    "preflight:full": "sh scripts/preflight.sh --full"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

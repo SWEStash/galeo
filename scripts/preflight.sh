@@ -1,10 +1,21 @@
 #!/bin/sh
-# Runs CI's Linux job (.github/workflows/ci.yml) on this machine before a push, in the same order,
-# then repeats the end-to-end specs changed since the upstream branch to catch flaky tests.
+# Checks a branch before it is pushed for a pull request, where CI (.github/workflows/ci.yml) runs the rest.
+# By default, the quick checks: dependencies, audit, typecheck, boundaries, exports, docs, portability, unit
+# tests, build and bundle, then the end-to-end specs changed since main, repeated to catch flaky tests.
+# With --full (`npm run preflight:full`), all of CI's Linux checks on this machine, in the same order: the whole
+# end-to-end suite, no-network, performance and the packages too (for a release, and for changes to the test
+# helpers or the packaging).
 # PREFLIGHT_REPEAT sets how often each changed spec runs (default 3); a changed test helper repeats
 # the whole suite PREFLIGHT_SUITE_REPEAT times instead (default 1). Linux only; needs xvfb, strace,
 # and the dev sandbox profile (`sudo scripts/dev-sandbox-setup.sh`).
 set -eu
+
+full=
+case "${1-}" in
+  --full) full=1 ;;
+  '') ;;
+  *) echo "usage: preflight.sh [--full]" >&2; exit 2 ;;
+esac
 
 cd "$(dirname -- "$0")/.."
 
@@ -40,10 +51,12 @@ npm run build
 step 'bundle check (heavy renderers load lazily)'
 npm run check:bundle
 
-step 'end-to-end tests'
-npm run headless -- npm run test:e2e
+if [ -n "$full" ]; then
+  step 'end-to-end tests'
+  npm run headless -- npm run test:e2e
+fi
 
-base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
+base=origin/main
 changed=$(git diff --name-only --diff-filter=AM "$base"...HEAD -- 'tests/e2e/*.spec.ts' 'tests/helpers/*')
 specs=$(printf '%s\n' "$changed" | grep '^tests/e2e/.*\.spec\.ts$' || true)
 repeat=${PREFLIGHT_REPEAT:-3}
@@ -56,6 +69,11 @@ if [ -n "$specs" ]; then
   step "flake check: specs changed since $base, $repeat times each"
   # shellcheck disable=SC2086 # one argument per spec
   npm run headless -- npx playwright test --project=e2e --repeat-each="$repeat" $specs
+fi
+
+if [ -z "$full" ]; then
+  printf '\n=== preflight: all green (quick; CI runs the rest, or: npm run preflight:full)\n'
+  exit 0
 fi
 
 step 'no-network harness'
