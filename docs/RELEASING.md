@@ -18,11 +18,16 @@ repository get it with `apt upgrade`; publishing a release updates the repositor
   tooling is grouped. Runtime updates are committed as `fix(deps)`, tooling as `build(deps-dev)`, GitHub
   Actions as `ci(deps)`. Electron is a devDependency but ships in the app, so its updates are `fix(deps)`
   whatever Dependabot's PR says.
-- Each update is applied by hand, one commit each, in a pull request of its own, and Dependabot's PR is closed
-  ([development → How we work](development.md#how-we-work), *Pull requests*); it is merged once CI is green (Linux on
-  the pull request; macOS and Windows run in the Platforms workflow, ADR-027, with the `platforms` label). Mermaid, KaTeX, DOMPurify and the
-  sanitizer stay on exact versions; read their changelogs before taking an update
-  ([dependencies](dependencies.md)).
+- Dependabot's pull requests are merged as they are, once CI is green ([development → How we
+  work](development.md#how-we-work), *Pull requests*). For each one:
+  1. Read the changelog for a major update, and for Mermaid, KaTeX, DOMPurify and the sanitizer, which stay on
+     exact versions ([dependencies](dependencies.md)). A major update gets the usual review.
+  2. Bring [dependencies](dependencies.md) up to date (version, last publish) in a `docs(dependencies)` commit on
+     the pull request's branch: `npm run check:deps`, in CI, fails until it matches.
+  3. An Electron update: reword its commit to `fix(deps)` (it ships, though Dependabot names it
+     `build(deps-dev)`), and add the `platforms` label so macOS and Windows run too (ADR-027).
+  4. Rebase-merge when CI is green. Once someone else's commit is on its branch Dependabot stops rebasing it, so
+     `gh pr update-branch <number> --rebase` brings it up to date with `main`.
 
 ## Release checklist
 
