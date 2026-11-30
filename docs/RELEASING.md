@@ -18,9 +18,9 @@ repository get it with `apt upgrade`; publishing a release updates the repositor
   tooling is grouped. Runtime updates are committed as `fix(deps)`, tooling as `build(deps-dev)`, GitHub
   Actions as `ci(deps)`. Electron is a devDependency but ships in the app, so its updates are `fix(deps)`
   whatever Dependabot's PR says.
-- Each update is applied by hand on `main`, one commit each, and Dependabot's PR is closed
-  ([development → How we work](development.md#how-we-work), *Pull requests*); the commit is kept once CI is green (Linux on
-  `main`; macOS and Windows run in the Platforms workflow, ADR-027). Mermaid, KaTeX, DOMPurify and the
+- Each update is applied by hand, one commit each, in a pull request of its own, and Dependabot's PR is closed
+  ([development → How we work](development.md#how-we-work), *Pull requests*); it is merged once CI is green (Linux on
+  the pull request; macOS and Windows run in the Platforms workflow, ADR-027, with the `platforms` label). Mermaid, KaTeX, DOMPurify and the
   sanitizer stay on exact versions; read their changelogs before taking an update
   ([dependencies](dependencies.md)).
 
@@ -36,19 +36,21 @@ AppImage in CI, on an x64 and an arm64 runner (the arm64 one also runs the end-t
 ([ADR-036](decisions/ADR-036-rpm-packages-and-dnf-repository.md)), so what is checksummed and attested is
 the signed file. Nothing built on a workstation is published.
 
-Before the version commit, run the Platforms workflow once on the release candidate (push it to
-`ci/platforms`, or `gh workflow run platforms.yml --ref main`), so the tag finds nothing new on
-macOS or Windows. A run is long and its macOS jobs queue: one run per fix batch,
+Before the version commit, run the Platforms workflow once on the release candidate (`gh workflow run
+platforms.yml --ref main`, or push it to `ci/platforms`), so the tag finds nothing new on macOS or Windows. A run is long and its macOS jobs queue: one run per fix batch,
 and `rerun_of=<run id>` runs only the end-to-end tests that failed. The previews get no manual
 checks.
 
-The version commit comes first, so every check below runs on the exact commit that gets tagged:
+The version commit comes first, in a pull request of its own, so every check below runs on the exact tree that
+gets tagged:
 
 1. **Version**: semver from the commits since the last tag (`fix` → patch, `feat` → minor,
    a breaking change → major). Set it with `npm version <version> --no-git-tag-version` (it updates
    `package.json` and `package-lock.json`) and commit `chore(release): <version>`. Nothing else goes
    in this commit.
-2. **Green on this commit**: `npm run preflight` ends with "all green"; push, and CI is green.
+2. **Green on this commit**: `npm run preflight:full` ends with "all green"; push the branch, open its pull
+   request, and merge it once CI is green. The merged commit on `main` is the one checked and tagged: the
+   ruleset merges only a branch that is up to date with `main`, so its tree is the one CI checked.
 3. **Performance**: a [performance run](development.md#performance-runs) on the reference machine;
    the budgets hold and memory is within 10 % of the baseline.
 4. **Manual checks** on the reference platform, installed from the `.deb` built from this commit
@@ -60,13 +62,13 @@ The version commit comes first, so every check below runs on the exact commit th
    from the Actions tab (*Run workflow* on `main`). It builds, tests and attests on every system,
    and drafts nothing; it takes as long as a full Platforms run.
 
-If a check fails, fix it in a new commit (`main` takes no force-push, so the version commit
+If a check fails, fix it in a new pull request (`main` takes no force-push, so the version commit
 stays) and start again from step 2 on the fix: that commit is now the one that gets tagged.
 
 Then cut it:
 
-7. **Record**: the numbers from step 3 and the results of step 4 go in [VALIDATION](VALIDATION.md),
-   committed *after* the checked commit and pushed, so the tag stays on the commit that was checked.
+7. **Record**: the numbers from step 3 and the results of step 4 go in [VALIDATION](VALIDATION.md), in a
+   pull request merged *after* the checked commit, so the tag stays on the commit that was checked.
 8. **Tag**: `v<version>` on the checked commit, then push the tag. The workflow refuses a tag that
    doesn't match `package.json` or isn't on `main`.
 9. **Publish**: when the workflow is green, download the assets from the draft release and check
