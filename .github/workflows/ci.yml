@@ -1,14 +1,15 @@
 name: CI
 
+# The check every pull request into main must pass (development.md, How we work). It runs on pull requests, and
+# by hand; not again on the push to main that a merge makes: the ruleset only merges a branch that is up to date
+# with main, so the merged tree is the one checked here.
+#
+# The work is split into parallel jobs to keep the wait short (#84); runner minutes cost nothing on a public
+# repository. A docs-only change runs only the docs check (#83). The last job, "CI", is the one required check:
+# it passes when every job before it passed or was skipped.
 on:
   pull_request:
-  push:
-    branches: [main]
-    # Docs-only pushes: `npm run check` covers them before the commit. The website isn't one: its script and the
-    # demo in it have end-to-end tests (`npm run test:demo`).
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,12 +24,51 @@ env:
   FEDORA_IMAGE: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
 
 jobs:
-  linux:
-    name: Linux (full)
-    # Dependabot's updates are applied by hand on main, where CI runs; its pull requests never merge.
-    if: github.actor != 'dependabot[bot]'
+  changes:
+    name: What changed
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request's checkout is a merge commit: its first parent is the base.
+          fetch-depth: 2
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            # Docs only: files under docs/, and Markdown files at the top level. The website isn't: its script
+            # and the demo in it have end-to-end tests (`npm run test:demo`).
+            if ! git diff --name-only HEAD^1 HEAD | grep -qvE '^docs/|^[^/]+\.md$'; then code=false; fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  docs:
+    name: Docs references
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check:docs
+
+  checks:
+    name: Checks and unit tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,7 +84,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run boundaries
       - run: npm run check:exports
-      - run: npm run check:docs
       - run: npm run check:portable
       - run: npm test
       - run: npm run build
@@ -52,12 +91,65 @@ jobs:
       # The website demo (#41): it builds, and stays within its size budget.
       - run: npm run build:demo
       - run: npm run check:demo
+
+  e2e:
+    name: End-to-end tests ${{ matrix.shard }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run build
       # Ubuntu 24.04 restricts unprivileged user namespaces; allow them for the Electron binary
       # so it runs sandboxed, as the .deb does. Never --no-sandbox.
       - name: Allow the Chromium sandbox
         run: sudo scripts/dev-sandbox-setup.sh
       - name: End-to-end tests
-        run: npm run headless -- npm run test:e2e
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run headless -- npm run test:e2e -- "--shard=$SHARD"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-linux-e2e-${{ strategy.job-index }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  runtime:
+    name: Demo, no-network and performance
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run build
+      - run: npm run build:demo
+      - name: Allow the Chromium sandbox
+        run: sudo scripts/dev-sandbox-setup.sh
       # The website demo, built above, in Electron's Chromium as a plain page (#41).
       - name: Demo tests
         run: npm run headless -- npm run test:demo
@@ -66,18 +158,47 @@ jobs:
       - name: Install strace
         run: command -v strace || (sudo apt-get update && sudo apt-get install -y strace)
       - name: No-network harness
+        if: ${{ !cancelled() }}
         run: npm run headless -- npm run test:no-network
       # Startup timings from a build with perf marks; reported, and failing only on a
       # catastrophic regression until the release check enforces the PRD budgets.
       - name: Performance smoke
+        if: ${{ !cancelled() }}
         run: GALEO_PERF=1 npm run build && npm run headless -- npm run test:perf
-      - if: always()
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: perf-results-linux
           path: tests/perf/results/
           if-no-files-found: ignore
           retention-days: 30
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-linux-runtime
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  package:
+    name: Packages
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run setup
+      - name: Allow the Chromium sandbox
+        run: sudo scripts/dev-sandbox-setup.sh
       # Packages build, the fuses read back from the binary as configured (SR-08), and the
       # packaged app starts through the launcher wrapper (ADR-009).
       - name: Install rpm, to build and check the .rpm
@@ -99,11 +220,17 @@ jobs:
           docker run --rm -e GALEO_REQUIRE_DNF_TESTS=1 -v "$PWD:/src:ro" \
             --tmpfs /src/node_modules/.vite-temp --tmpfs /src/node_modules/.vite -w /src "$FEDORA_IMAGE" \
             sh -c 'dnf install -y -q nodejs rpm-build rpm-sign createrepo_c > /dev/null && npx vitest run scripts/dnf-repo.test.mjs'
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report-linux
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
+
+  ci:
+    name: CI
+    if: always()
+    needs: [changes, docs, checks, e2e, runtime, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
