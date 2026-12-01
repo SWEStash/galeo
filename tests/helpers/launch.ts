@@ -85,6 +85,16 @@ export async function launchApp(args: string[] = [], options: LaunchOptions = {}
     removeHome();
     throw error;
   }
+  // A runner's first launch can take seconds to draw its first frame, and until then nothing that
+  // waits for a frame runs: overlays don't hand focus back, for one (#105). Tests start once the
+  // window draws, as a person would.
+  try {
+    await window.evaluate(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())));
+  } catch (error) {
+    await app.close().catch(() => undefined);
+    removeHome();
+    throw error;
+  }
   // The end of the app's own output, to say what it was doing if it won't quit.
   let output = '';
   const keep = (chunk: Buffer) => {
