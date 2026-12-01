@@ -98,7 +98,7 @@ installed as npm packages. They are plain assets with no code and change rarely.
 | `typescript` | 7.0.x | Apache-2.0 | 2026-09-25 | Type checking only (`tsc -b` over per-folder project references; it emits nothing but declarations into the ignored `out/tsc/`), native compiler. Fallback: 6.0.3 if a tool needs the JS compiler API (TS 7 does not ship it) |
 | `@types/node` | 24.x | MIT | 2026-09 | Node API types for `main`/`preload`, pinned to the Node 24 major. Electron depends on it transitively; listed explicitly so the typecheck doesn't rest on a transitive package (added 2026-09-26) |
 | `@types/react`, `@types/react-dom` | 19.3.x | MIT | 2026-09 | React types (React ships none) for the renderer typecheck (added 2026-09-26) |
-| `vite` | 8.3.x | MIT | 2026-09-24 | Builds all four bundles: main and preload (library/SSR builds), renderer, worker (ADR-008). A small own dev script (`scripts/dev.mjs`) restarts Electron when main or preload rebuild |
+| `vite` | 8.4.x | MIT | 2026-11-26 | Builds all four bundles: main and preload (library/SSR builds), renderer, worker (ADR-008). A small own dev script (`scripts/dev.mjs`) restarts Electron when main or preload rebuild |
 | `@vitejs/plugin-react` | 6.3.x | MIT | 2026-09 | JSX + fast refresh for Vite 8 (1 dependency; its Babel/compiler peers are optional and not used) |
 | `electron-builder` | 26.18.x | MIT | 2026-09-26 | Packaging: `.deb` (official) + AppImage (secondary), and unsigned macOS `.dmg`/`.zip` and Windows NSIS installer and portable previews. **Verified**: its configuration schema has `electronFuses` (fuses at package time, SR-08), and its v26 `.deb` post-install installs an AppArmor `userns` profile on Ubuntu 24.04+. Its `tar` is held at 7.5.21 by `overrides` in `package.json` (2026-12-01): GHSA-25mm-r35j-6hgm affects 7.5.22 and later 7.x, and the fix, 8.x, is outside electron-builder's range; drop the override once electron-builder takes `tar` 8 |
 | `@electron/fuses` | 2.1.x | MIT | 2026-06-29 | Reading fuses back from the packaged binary in CI (SR-08) |
@@ -106,7 +106,7 @@ installed as npm packages. They are plain assets with no code and change rarely.
 | `vitest` | 5.1.x | MIT | 2026-11-02 | Unit and renderer tests (Node ≥ 22.12; the project pins Node 24) |
 | `@playwright/test` | 1.65.x | Apache-2.0 | 2026-11-05 | End-to-end tests via Playwright's Electron support (`_electron`, which Playwright labels experimental) |
 | `@axe-core/playwright` | 4.14.x | MPL-2.0 (dev only) | 2026-09-02 | Accessibility checks in end-to-end tests |
-| `husky`, `@commitlint/cli`, `@commitlint/config-conventional` | 9.1 / 21.2 / 21.2 | MIT | 2026-09 | Commit hooks + Conventional Commits |
+| `husky`, `@commitlint/cli`, `@commitlint/config-conventional` | 9.1 / 21.3 / 21.3 | MIT | 2026-11 | Commit hooks + Conventional Commits |
 
 ### CI: GitHub Actions
 
