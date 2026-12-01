@@ -159,7 +159,8 @@ describe('readDocument: reads after a change (ADR-033)', () => {
     expect((await reread(fs, '/d/a.log', first.kept ?? null, first.kept?.version ?? null)).reply).toMatchObject({ state: 'ready', text: 'x\nb\n' });
   });
 
-  it('reads in full when the growth changes how the file opens (Markdown past its render limit)', async () => {
+  // Reads 5 MB twice; on a busy machine that passes the default 5 s (6.2 s with every CPU busy).
+  it('reads in full when the growth changes how the file opens (Markdown past its render limit)', { timeout: 30_000 }, async () => {
     const limit = 5 * 1024 * 1024;
     const fs = new FakeFileSystem({ '/d/a.md': 'a'.repeat(limit) });
     const first = await reread(fs, '/d/a.md', null, null);
