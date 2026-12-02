@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Text } from 'react-aria-components';
 import { MenuKey } from '../ui/MenuKey';
 import { Icon } from '../ui/icons';
-import { setMarkerTip, StripHost, type PanelProps } from './SidePanel';
+import { setMarkerTip, StripHost, usePanelPeek, type PanelProps } from './SidePanel';
 import { titleText } from './side-panel';
 import type { TabStore, TabsView } from './store';
 import { overflowEdges, wheelScroll } from './strip';
@@ -61,6 +61,9 @@ export function TabBar({
   const left = Boolean(panel);
   const listRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ overflows: false, canLeft: false, canRight: false });
+  // The collapsed side panel shown in full while the pointer is on it (#121).
+  const peek = usePanelPeek();
+  const markers = Boolean(panel?.collapsed) && !peek;
 
   // ‹ › show while the tabs overflow the bar; the wheel scrolls the strip sideways and never switches tabs.
   useEffect(() => {
@@ -154,7 +157,7 @@ export function TabBar({
           view={view}
           store={store}
           {...(onTabMenu ? { onTabMenu } : {})}
-          layout={!panel ? 'bar' : panel.collapsed ? 'markers' : 'rows'}
+          layout={!panel ? 'bar' : markers ? 'markers' : 'rows'}
           stripRef={listRef}
           onMarkerTip={setMarkerTip}
           {...(!left && !edges.overflows && newTab ? { trailing: newTab } : {})}

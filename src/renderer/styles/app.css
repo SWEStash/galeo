@@ -911,6 +911,15 @@ body,
   background: var(--galeo-chrome-bar);
   -webkit-app-region: no-drag;
 }
+/* Collapsed and shown in full while the pointer is on it (#121): over the document, which keeps the
+   collapsed panel's room, so nothing under it moves. */
+.side-panel[data-peek] {
+  z-index: 9;
+  box-shadow: var(--galeo-shadow-2);
+}
+.side-panel[data-peek] .panel-divider {
+  pointer-events: none;
+}
 .window:has(> .status-bar) .side-panel {
   bottom: calc(var(--galeo-status-bar-height) + 1px);
 }

@@ -472,6 +472,10 @@ labelled placeholder boxes (`<Callout>` with its props listed).
   - The tooltip, shown on hover and on keyboard focus, has the name, folder and indicators.
   - Collapsed, the tabs are still clicked, reached with ↑/↓ and dropped between.
   - Dragging the strip's edge out expands the panel again.
+  - (v0.12, #121) The mouse resting on the strip for a moment (not on its edge), or a tab or files
+    dragged over it, shows the panel at its width over the document, which doesn't move; it collapses
+    again a moment after the pointer leaves. The panel stays collapsed in the window's state, and the
+    keyboard works as before.
   - Ctrl+Shift+B says "Tab panel collapsed" or "expanded" in the status line; with the tabs on
     top it says it works only with tabs on the left.
   - The panel stays collapsed in this window until the window closes.

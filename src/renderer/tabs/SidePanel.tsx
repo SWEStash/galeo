@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { TAB_PANEL_DEFAULT, TAB_PANEL_MAX } from '../../shared/settings';
 import { panelDrag, shownPanelWidth, TAB_PANEL_COLLAPSED, widthForKey } from './panel-width';
+import { panelPeek, type PanelPeek } from './side-panel';
 import type { MarkerTip } from './TabStrip';
 
 /** The side panel's state, kept by the window: the profile's width, and whether it is collapsed here. */
@@ -38,11 +39,35 @@ const markerTip = (() => {
 
 export const setMarkerTip = markerTip.set;
 
+/** Whether the collapsed panel shows in full (#121): out here for the same reason as the tip, since both copies draw the list. */
+const peekShown = (() => {
+  let shown = false;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => shown,
+    set: (next: boolean) => {
+      if (next === shown) return;
+      shown = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+})();
+
+/** Whether the collapsed side panel is shown in full while the pointer is on it. */
+export const usePanelPeek = () => useSyncExternalStore(peekShown.subscribe, peekShown.get);
+
 /**
  * Where the tab strip lives. With the tabs on top it adds nothing to the tab bar's layout. With the
  * tabs on the left (ADR-023) it is the side panel: under the title bar, as wide as the profile's
  * width (the window body keeps that room), with the divider that sets it. Dragging the divider under
  * 100 px collapses the panel to a strip of markers; out again expands it.
+ *
+ * Collapsed, the pointer resting on the strip, or a drag over it, shows the panel in full over the
+ * document (#121) until the pointer leaves; the window keeps it collapsed throughout.
  */
 export function StripHost({ panel, id, children }: { panel: PanelProps | null; id: string; children: ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -57,6 +82,23 @@ export function StripHost({ panel, id, children }: { panel: PanelProps | null; i
   const stored = panel ? { collapsed: panel.collapsed, width: panel.width } : null;
   const shown = live ?? stored;
   const drawn = !shown ? 0 : shown.collapsed ? TAB_PANEL_COLLAPSED : shownPanelWidth(shown.width, windowWidth);
+  // Shown in full over the document, which keeps the collapsed panel's room: never during a gesture.
+  const peek = usePanelPeek();
+  const peeking = Boolean(peek && shown?.collapsed && !live && panel);
+  const peekRef = useRef<PanelPeek | null>(null);
+  useEffect(() => {
+    const controller = panelPeek(peekShown.set);
+    peekRef.current = controller;
+    return () => {
+      controller.dispose();
+      peekRef.current = null;
+    };
+  }, []);
+  // Expanded (Ctrl+Shift+B, the panel button), or tabs moved to the top: nothing to show over the document.
+  const peekable = Boolean(panel?.collapsed);
+  useEffect(() => {
+    if (!peekable) peekRef.current?.hide();
+  }, [peekable]);
 
   // The window body keeps the panel's room beside the document.
   useLayoutEffect(() => {
@@ -64,9 +106,9 @@ export function StripHost({ panel, id, children }: { panel: PanelProps | null; i
     window?.style.setProperty('--galeo-side-panel-width', `${drawn}px`);
   }, [drawn]);
 
-  // Collapsing or expanding moves the markers the tip points at.
-  const collapsed = shown?.collapsed ?? false;
-  useEffect(() => markerTip.set(null), [collapsed]);
+  // Collapsing, expanding or showing in full moves the markers the tip points at.
+  const markers = Boolean(shown?.collapsed) && !peeking;
+  useEffect(() => markerTip.set(null), [markers]);
 
   if (!panel || !shown) {
     return (
@@ -132,8 +174,41 @@ export function StripHost({ panel, id, children }: { panel: PanelProps | null; i
     if (live && !live.ended) end(live);
   };
 
+  // A mouse or pen resting on the collapsed panel shows it, except on its edge, which drags it out.
+  const onHostPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!panel.collapsed || event.pointerType === 'touch' || event.buttons !== 0) return;
+    const onEdge = (event.target as Element).closest('.panel-divider');
+    if (onEdge && !peeking) peekRef.current?.hide();
+    else peekRef.current?.enter();
+  };
+  const onHostPointerLeave = () => peekRef.current?.leave();
+  // A tab or files dragged over it show it at once, to be dropped between named rows. Capture: the
+  // tab list's drop handling stops these events where they happen.
+  const onHostDragEnter = () => {
+    if (panel.collapsed) peekRef.current?.show();
+  };
+  const onHostDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    const to = event.relatedTarget;
+    if (!(to instanceof Node) || !event.currentTarget.contains(to)) peekRef.current?.leave();
+  };
+  const onHostDragDone = () => peekRef.current?.hide();
+
   return (
-    <div ref={hostRef} id={id} className="tab-strip-host side-panel" data-testid="side-panel" data-collapsed={shown.collapsed || undefined} style={{ width: drawn }}>
+    <div
+      ref={hostRef}
+      id={id}
+      className="tab-strip-host side-panel"
+      data-testid="side-panel"
+      data-collapsed={markers || undefined}
+      data-peek={peeking || undefined}
+      style={{ width: peeking ? shownPanelWidth(panel.width, windowWidth) : drawn }}
+      onPointerMove={onHostPointerMove}
+      onPointerLeave={onHostPointerLeave}
+      onDragEnterCapture={onHostDragEnter}
+      onDragLeaveCapture={onHostDragLeave}
+      onDropCapture={onHostDragDone}
+      onDragEndCapture={onHostDragDone}
+    >
       {children}
       <div
         className="panel-divider"
@@ -159,7 +234,7 @@ export function StripHost({ panel, id, children }: { panel: PanelProps | null; i
       />
       {/* On the page itself: the document beside the panel is drawn over anything the panel holds. */}
       {tip &&
-        shown.collapsed &&
+        markers &&
         hostRef.current?.isConnected &&
         createPortal(
           <div className="marker-tip" data-testid="marker-tip" aria-hidden="true" style={{ top: tip.top, left: drawn + 6 }}>
