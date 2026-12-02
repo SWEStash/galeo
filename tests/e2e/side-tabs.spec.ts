@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { appDirs, launchApp, launchSecond, removeTempHome, tempHome } from '../helpers/launch';
 import { saveFile } from '../helpers/save';
-import { crossEdge, dropFiles, dropTab, endDrag, endDragOutside, startDragging } from '../helpers/tab-drag';
+import { crossEdge, dragOverStrip, dropFiles, dropTab, endDrag, endDragOutside, startDragging } from '../helpers/tab-drag';
 import { windowControlsOverlap } from '../helpers/window-controls';
 
 // Tabs on the left (ADR-023, UX F18): the side panel, its divider and its collapsed strip.
@@ -298,3 +298,27 @@ test('the palette puts the tabs on top and back on the left; Ctrl+Shift+B on top
     removeTempHome(home);
   }
 });
+
+test('a tab held near the bottom of a side panel that scrolls scrolls it down, and near the top back up (#120)', async () => {
+  const home = leftHome();
+  const many = Array.from({ length: 60 }, (_, n) => path.join(docs, `overflow-${n}.md`));
+  const { window, close } = await launchApp(['--', ...many], { home });
+  const strip = panel(window).locator('.tab-strip');
+  const scroll = () => strip.evaluate((element) => ({ top: element.scrollTop, max: element.scrollHeight - element.clientHeight, height: element.clientHeight }));
+  try {
+    await expect(rows(window)).toHaveCount(60);
+    const { top, max, height } = await scroll();
+    expect(max).toBeGreaterThan(100);
+    expect(top).toBe(0);
+    await dragOverStrip(strip, 'dragenter', height - 20, 'y');
+    await expect.poll(async () => (await scroll()).top, { timeout: 15_000 }).toBeGreaterThan(max - 2);
+    await dragOverStrip(strip, 'dragover', 10, 'y');
+    await expect.poll(async () => (await scroll()).top, { timeout: 15_000 }).toBeLessThan(2);
+    await dragOverStrip(strip, 'dragleave', 10, 'y');
+    await expect(window.getByTestId('tab-caret')).toHaveCount(0);
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});
+

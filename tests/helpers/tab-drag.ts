@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Tab and file drags for the e2e specs: trusted drops through the DevTools protocol, and a real mouse drag of a tab. */
 
@@ -88,3 +88,24 @@ export async function endDragOutside(window: Page, name: string, dropEffect: 'no
   await crossEdge(window, 'dragleave', across);
   await endDrag(window, name, dropEffect);
 }
+
+/**
+ * A tab's drag event over the tab strip `at` pixels from its start edge along `axis` (across the
+ * bar, or down the side panel), sent by page script: the drop side reacts as to a desktop's drag,
+ * and the pointer then rests there until the next one.
+ */
+export async function dragOverStrip(strip: Locator, type: 'dragenter' | 'dragover' | 'dragleave', at: number, axis: 'x' | 'y' = 'x') {
+  await strip.evaluate(
+    (element, { type, at, axis, tabType }) => {
+      const box = element.getBoundingClientRect();
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData(tabType, 'held');
+      // A page-made DataTransfer keeps "none" whatever it is set to; a tab's drag allows a move.
+      Object.defineProperty(dataTransfer, 'effectAllowed', { value: 'move' });
+      const [clientX, clientY] = axis === 'x' ? [box.left + at, box.top + box.height / 2] : [box.left + box.width / 2, box.top + at];
+      element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX, clientY, dataTransfer }));
+    },
+    { type, at, axis, tabType: TAB_TYPE },
+  );
+}
+

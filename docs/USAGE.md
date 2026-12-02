@@ -342,7 +342,8 @@ galeo reads nothing in the folder until you open a file: the list comes from fil
 ## Tabs, windows and sessions
 
 Tabs and windows work like a browser's: Ctrl+Tab to cycle, Ctrl+W to close, Ctrl+Shift+T to
-reopen what you closed last, Ctrl+N for a new window. Ctrl+Shift+A searches the window's open tabs
+reopen what you closed last, Ctrl+N for a new window. Drag a tab to move it; held near either end
+of a tab bar too full to show every tab, it scrolls the bar. Ctrl+Shift+A searches the window's open tabs
 and its last 25 closed ones by name or folder: Enter shows an open tab, or brings a closed one back
 where it was. Ctrl+Shift+E (or ▦ at the end of the tab bar) shows the window's tabs as a grid of
 cards, each with its folder, format and marks: the arrows move between them, Enter shows one, Delete

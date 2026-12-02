@@ -44,3 +44,28 @@ export function insertion(at: number, strip: { start: number; scroll: number }, 
   const edge = index < tabs.length ? tabs[index]!.start : (tabs.at(-1)?.end ?? strip.start);
   return { index, offset: edge - strip.start + strip.scroll };
 }
+
+/** Within this many pixels of an end (at most a quarter of the strip), a dragged tab scrolls it (UX F4). */
+const EDGE = 48;
+/** The fastest a dragged tab scrolls the strip, in pixels per frame, at the very end. */
+const EDGE_SPEED = 18;
+/** The slowest, just inside the edge zone, so a scroll that starts is seen to start. */
+const EDGE_MIN_SPEED = 2;
+/** Held there this long, the scroll has sped up to three times as fast, for a long strip. */
+const EDGE_RAMP_MS = 1000;
+
+/**
+ * How far one frame scrolls the strip while a tab is dragged `at` pixels from its start edge: towards
+ * the near end, faster nearer it and the longer it has been `held` there (ms), 0 outside the edge
+ * zones and where the strip can't go further that way. `scroll` is the strip's scroll offset, `max`
+ * the largest it takes, `size` its visible length.
+ */
+export function edgeScroll(at: number, { size, scroll, max }: { size: number; scroll: number; max: number }, held = 0): number {
+  const edge = Math.min(EDGE, size / 4);
+  if (edge <= 0) return 0;
+  const ramp = 1 + 2 * Math.min(1, Math.max(0, held) / EDGE_RAMP_MS);
+  const speed = (depth: number) => Math.round(ramp * Math.max(EDGE_MIN_SPEED, EDGE_SPEED * Math.min(1, depth / edge)));
+  if (at < edge && scroll > SLACK) return -speed(edge - at);
+  if (at > size - edge && scroll < max - SLACK) return speed(at - (size - edge));
+  return 0;
+}

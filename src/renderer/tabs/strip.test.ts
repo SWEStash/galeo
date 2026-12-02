@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insertion, overflowEdges, spanOf, wheelScroll } from './strip';
+import { edgeScroll, insertion, overflowEdges, spanOf, wheelScroll } from './strip';
 
 describe('overflowEdges', () => {
   it('has nothing to scroll while the tabs fit', () => {
@@ -73,5 +73,48 @@ describe('spanOf', () => {
     const rows = [0, 1, 2, 3].map((n) => spanOf({ left: 0, right: 220, width: 220, top: 36 + n * 48 - 96, bottom: 36 + (n + 1) * 48 - 96, height: 48 }, 'y'));
     expect(insertion(30, { start: 36, scroll: 96 }, rows)).toEqual({ index: 3, offset: 144 });
     expect(insertion(10, { start: 36, scroll: 96 }, rows)).toEqual({ index: 2, offset: 96 });
+  });
+});
+
+describe('edgeScroll', () => {
+  const strip = { size: 400, scroll: 100, max: 600 };
+
+  it('scrolls towards the near end inside its edge zone, faster nearer the end', () => {
+    expect(edgeScroll(200, strip)).toBe(0);
+    expect(edgeScroll(48, strip)).toBe(0);
+    expect(edgeScroll(352, strip)).toBe(0);
+    expect(edgeScroll(40, strip)).toBeLessThan(0);
+    expect(edgeScroll(0, strip)).toBe(-18);
+    expect(edgeScroll(360, strip)).toBeGreaterThan(0);
+    expect(edgeScroll(400, strip)).toBe(18);
+    expect(edgeScroll(10, strip)).toBeLessThan(edgeScroll(30, strip));
+    expect(edgeScroll(390, strip)).toBeGreaterThan(edgeScroll(370, strip));
+  });
+
+  it('starts at a speed that shows, and goes past the end of the strip at full speed', () => {
+    expect(edgeScroll(47.5, strip)).toBe(-2);
+    expect(edgeScroll(-30, strip)).toBe(-18);
+    expect(edgeScroll(450, strip)).toBe(18);
+  });
+
+  it("doesn't scroll past either end", () => {
+    expect(edgeScroll(0, { ...strip, scroll: 0 })).toBe(0);
+    expect(edgeScroll(400, { ...strip, scroll: 600 })).toBe(0);
+    expect(edgeScroll(400, { ...strip, scroll: 0 })).toBe(18);
+  });
+
+  it('speeds up to three times as fast over a second held at the edge', () => {
+    expect(edgeScroll(0, strip, 0)).toBe(-18);
+    expect(edgeScroll(0, strip, 500)).toBe(-36);
+    expect(edgeScroll(0, strip, 1000)).toBe(-54);
+    expect(edgeScroll(0, strip, 5000)).toBe(-54);
+    expect(edgeScroll(47.5, strip, 1000)).toBe(-6);
+    expect(edgeScroll(200, strip, 5000)).toBe(0);
+  });
+
+  it('keeps the edge zones to a quarter of a short strip each, and does nothing for an empty one', () => {
+    expect(edgeScroll(20, { size: 80, scroll: 10, max: 50 })).toBe(0);
+    expect(edgeScroll(10, { size: 80, scroll: 10, max: 50 })).toBeLessThan(0);
+    expect(edgeScroll(0, { size: 0, scroll: 10, max: 50 })).toBe(0);
   });
 });
