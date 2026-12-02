@@ -9,7 +9,7 @@ import { fromGaleo, TAB_TYPE } from './drag-types';
 import { flagsOf, indicators, type TabFlags } from './indicators';
 import { markerOf, rowName } from './side-panel';
 import type { TabStatus, TabStore, TabsView } from './store';
-import { insertion, spanOf, type Axis } from './strip';
+import { edgeScroll, insertion, spanOf, type Axis } from './strip';
 
 /**
  * How the strip draws its tabs: along the tab bar, as rows of the side panel, or as the collapsed
@@ -62,13 +62,60 @@ export function TabStrip({
     return axis === 'x' ? insertion(at, { start: box.left, scroll: list.scrollLeft }, tabs) : insertion(at, { start: box.top, scroll: list.scrollTop }, tabs);
   };
 
+  // A drag held near either end of a strip that scrolls moves it that way, a step a frame, and the caret
+  // with it: the wheel gets no events during a drag on Linux (#120). It runs while the pointer stays
+  // there, also held still, and stops at the end, when the pointer moves away, and when any drag in
+  // the page drops or ends (a drag that goes with no event at all only scrolls to the end).
+  const edge = useRef<{ at: number; since: number; frame: number; ended: () => void } | null>(null);
+  const stopEdgeScroll = () => {
+    const state = edge.current;
+    if (!state) return;
+    cancelAnimationFrame(state.frame);
+    edge.current = null;
+    document.removeEventListener('drop', state.ended, true);
+    document.removeEventListener('dragend', state.ended, true);
+  };
+  useEffect(() => stopEdgeScroll, []);
+  const edgeStep = () => {
+    const state = edge.current;
+    const list = stripRef.current;
+    if (!state || !list) return stopEdgeScroll();
+    const geometry =
+      axis === 'x'
+        ? { size: list.clientWidth, scroll: list.scrollLeft, max: list.scrollWidth - list.clientWidth }
+        : { size: list.clientHeight, scroll: list.scrollTop, max: list.scrollHeight - list.clientHeight };
+    const step = edgeScroll(state.at, geometry, performance.now() - state.since);
+    if (step === 0) return stopEdgeScroll();
+    if (axis === 'x') list.scrollLeft += step;
+    else list.scrollTop += step;
+    setCaret(insertionAt(state.at));
+    state.frame = requestAnimationFrame(edgeStep);
+  };
+  const dragAt = (at: number) => {
+    if (edge.current) return void (edge.current.at = at);
+    const ended = () => stopEdgeScroll();
+    edge.current = { at, since: performance.now(), frame: requestAnimationFrame(edgeStep), ended };
+    document.addEventListener('drop', ended, true);
+    document.addEventListener('dragend', ended, true);
+  };
+
   const { dropProps } = useDrop({
     ref: stripRef,
     // Tabs move; files from the file manager open at the caret (their paths reach main from the preload only).
     getDropOperation: (types) => (types.has(TAB_TYPE) ? 'move' : onFilesDropped && !fromGaleo(types) ? 'copy' : 'cancel'),
-    onDropMove: (event) => setCaret(insertionAt(axis === 'x' ? event.x : event.y)),
-    onDropExit: () => setCaret(null),
+    // Where it enters counts too: a drag that comes in at an end and rests there moves no further.
+    onDropEnter: (event) => dragAt(axis === 'x' ? event.x : event.y),
+    onDropMove: (event) => {
+      const at = axis === 'x' ? event.x : event.y;
+      setCaret(insertionAt(at));
+      dragAt(at);
+    },
+    onDropExit: () => {
+      stopEdgeScroll();
+      setCaret(null);
+    },
     onDrop: async (event) => {
+      stopEdgeScroll();
       setCaret(null);
       const at = axis === 'x' ? event.x : event.y;
       const item = event.items.filter(isTextDropItem).find((each) => each.types.has(TAB_TYPE));
@@ -102,6 +149,7 @@ export function TabStrip({
     store.dragStarted(id, token);
   };
   const dragEnded = (id: string) => {
+    stopEdgeScroll();
     const outside = exit.current?.outside() ?? false;
     exit.current?.stop();
     exit.current = null;

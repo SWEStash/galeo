@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { launchApp } from '../helpers/launch';
+import { dragOverStrip } from '../helpers/tab-drag';
 
 const docs = path.resolve(import.meta.dirname, '../fixtures/docs');
 const index = path.join(docs, 'links/index.md');
@@ -212,6 +213,48 @@ test('overflowing tabs scroll without a keyboard: ‹ › buttons and the wheel 
     await expect(left).toHaveAttribute('tabindex', '-1');
     const results = await new AxeBuilder({ page: window }).setLegacyMode(true).include('[data-testid="tab-bar"]').analyze();
     expect(results.violations).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test('a tab held near either end of an overflowing tab bar scrolls it, and the caret follows (#120)', async () => {
+  const many = Array.from({ length: 30 }, (_, n) => path.join(docs, `overflow-${n}.md`));
+  const { window, close } = await launchApp(['--', ...many]);
+  const strip = window.locator('.tab-strip');
+  const scroll = () => strip.evaluate((element) => ({ left: element.scrollLeft, max: element.scrollWidth - element.clientWidth, width: element.clientWidth }));
+  const caret = () => window.getByTestId('tab-caret').evaluate((element) => (element as HTMLElement).offsetLeft);
+  try {
+    await expect(window.getByRole('tab')).toHaveCount(30);
+    const { width } = await scroll();
+    expect((await scroll()).left).toBe(0);
+    // Entering at the right end, 30 px inside (past the few pixels where Chromium scrolls a drag by
+    // itself), and held there: no wheel, no further moves.
+    await dragOverStrip(window.locator('.tab-strip'), 'dragenter', width - 30);
+    await expect
+      .poll(
+        async () => {
+          const { left, max } = await scroll();
+          return max - left;
+        },
+        { timeout: 15_000 },
+      )
+      .toBeLessThan(2);
+    // The caret now stands among the last tabs, which were hidden before.
+    const last = await window.getByRole('tab').last().evaluate((element) => (element as HTMLElement).offsetLeft);
+    expect(await caret()).toBeGreaterThan(last - width);
+    // In the middle, it stays put; at the left end it scrolls back, then stops when the drag leaves.
+    await dragOverStrip(window.locator('.tab-strip'), 'dragover', width / 2);
+    const still = (await scroll()).left;
+    await window.waitForTimeout(200);
+    expect((await scroll()).left).toBe(still);
+    await dragOverStrip(window.locator('.tab-strip'), 'dragover', 20);
+    await expect.poll(async () => (await scroll()).left).toBeLessThan(still - 100);
+    await dragOverStrip(window.locator('.tab-strip'), 'dragleave', 20);
+    await expect(window.getByTestId('tab-caret')).toHaveCount(0);
+    const left = (await scroll()).left;
+    await window.waitForTimeout(200);
+    expect((await scroll()).left).toBe(left);
   } finally {
     await close();
   }
