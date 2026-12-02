@@ -240,6 +240,9 @@ stay characters; the JSON index is spans into the text, no object is built from 
 (`__proto__` and `constructor` stay data), and a key or string is decoded with `JSON.parse` of its
 own slice only when shown. *AC*: the no-network harness opens a JSON and a CSV of such payloads,
 expands the whole tree, and finds no connection and no link, image, script or frame element.
+Rendered diffs and patches (ADR-039) are drawn the same way: every path, header, commit message and
+line goes in as text, a commit's author or a URL in a message stays characters, and nothing is
+fetched or run. *AC*: the same harness opens a patch of such payloads.
 Documents render into a container isolated from the app's UI styles (for example Shadow DOM), so
 content can neither restyle nor imitate app chrome.
 *AC*: a corpus of known XSS/SVG/mXSS payloads, and of hostile MDX rendered as MDX, renders with
@@ -500,6 +503,8 @@ font tokens). *AC*: adapter tests with a fake runner; the no-network suite opens
   replaces the worker the same way.
 - Mermaid (`maxTextSize`, `maxEdges`) and KaTeX (`maxExpand`, `maxSize`) have limits; one failing
   block shows an inline error.
+- The diff reader (ADR-039) is linear in the input, with no backtracking regular expressions; a
+  patch over 20 MB or 500,000 lines opens as source.
 - The JSON and CSV readers (ADR-018) are linear, with no backtracking regular expressions: a JSON
   tree stops at 10 MB, 200,000 nodes or 1,000 levels of nesting; a table shows its first
   1,000,000 rows and stops at 10,000,000 fields (its offsets' memory) or a row of more than
