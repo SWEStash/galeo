@@ -555,6 +555,41 @@ labelled placeholder boxes (`<Callout>` with its props listed).
 - The full spec, states and limits: [watch-folder.md](watch-folder.md); access rules:
   [ADR-034](../decisions/ADR-034-watching-a-folder.md).
 
+### F22 — Tab groups (design, v0.12; build later)
+
+Decided with a clickable prototype (#81, owner, 2026-12-02): groups are made by hand, and **Group tabs
+by folder** makes them from folders on request. Groups that regroup themselves as files open would
+undo the reader's own edits, so there is one kind of group.
+
+- **Making and editing.** A tab's right-click menu (or the palette, or Ctrl+Shift+G) has *Add to new
+  group*, *Add to <group>* and *Remove from <group>*. A new group asks for its name in place. A group
+  has a name and one of the eight profile accents, and its menu has *Collapse*/*Expand*, *Rename…*
+  (F2, or a double-click on its label), the colours, *Ungroup* and *Close N tabs*.
+- **Group tabs by folder** (tab or group menu, palette) groups the loose tabs once: one group per git
+  repository top and its first folder (`acme / docs`; a file at the top joins `acme`), joining a
+  group of the same name if there is one. Files outside any repository, and pinned tabs, stay loose.
+  Afterwards they are ordinary groups.
+- **In the bar** a group is a coloured label before its tabs, and its tabs carry its colour along
+  their bottom edge; the tabs keep their look otherwise. **In the side panel** (F18) a group is a
+  header row (colour, name, count, ▾) with its rows indented under a colour line; collapsed to
+  markers, the colour line runs beside its markers.
+- **Dragging** a tab between two tabs of a group, or just after its label, adds it to the group;
+  anywhere else, it leaves its group. Dragging a group's label moves the whole group, in the window
+  or to another one (F15); a single tab moved to another window leaves its group.
+- **Collapsing** hides a group's tabs from the bar or the list; it doesn't hibernate them. Showing a
+  hidden tab (Ctrl+Tab, Ctrl+1–9, search, a link) expands its group, and the shown tab never hides:
+  collapsing its group shows the next tab.
+- **Pinned tabs** stay first and are never in a group; pinning a grouped tab takes it out.
+- **New tabs**: a tab opened from a link in a grouped tab joins that group; any other is loose.
+- **Tab overview** (F17) shows cards under one heading per group. **Search tabs** (F16) names each
+  row's group, and a group's name finds its tabs.
+- **Sessions** keep each group's name, colour, collapsed state and tabs, and restore them.
+- **Keyboard and screen readers.** A group's label (or header row) is one more stop among the tabs:
+  Enter or Space collapses and expands it, F2 renames, Shift+F10 opens its menu; in the side panel
+  ←/→ on the header collapse and expand. Each tab's name says its group ("auth.md, group API docs,
+  1 of 2"), and collapsing or expanding says so in the status line.
+- No setting: no depth and no root.
+
 ## 4. States
 
 ### Window-level
