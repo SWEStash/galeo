@@ -57,6 +57,7 @@ export function useTabShortcuts(store: TabStore, openQuickOpen: () => void, meas
     resetReaderWidth: width('reset'),
     fullWidth: width('full'),
     quickOpen: openQuickOpen,
+    openFile: () => void window.galeo.quickOpen.browse().catch(reportFailure(say, "Couldn't open the file chooser")),
     reload: () => {
       const id = active();
       if (!id) return false;

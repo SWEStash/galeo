@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Menu, MenuItem, MenuTrigger, Popover, Text } from 'react-aria-components';
+import { MenuKey } from '../ui/MenuKey';
 import { Icon } from '../ui/icons';
 import { setMarkerTip, StripHost, type PanelProps } from './SidePanel';
 import { titleText } from './side-panel';
@@ -24,6 +26,7 @@ export function TabBar({
   view,
   store,
   start,
+  onQuickOpen,
   onOpenFile,
   onOverview,
   onSearchTabs,
@@ -36,6 +39,9 @@ export function TabBar({
   view: TabsView;
   store: TabStore;
   start?: ReactNode;
+  /** Opens quick open (Ctrl+P); the + menu shows while it is given. */
+  onQuickOpen?: () => void;
+  /** Opens the system's file chooser (Ctrl+O). */
   onOpenFile?: () => void;
   /** Shows the tab overview (UX F17). */
   onOverview?: () => void;
@@ -102,10 +108,27 @@ export function TabBar({
   const toggleName = panel?.collapsed ? 'Expand tab panel' : 'Collapse tab panel';
   // + goes where a new tab appears: after the last tab (after the strip while it scrolls), or by the
   // chip with the tabs on the left.
-  const newTab = onOpenFile && (
-    <button type="button" className="tab-new" data-testid="tab-new" aria-label="Open file… (Ctrl+P)" title="Open file… (Ctrl+P)" onClick={onOpenFile}>
-      <Icon name="plus" />
-    </button>
+  // Its menu offers quick open and the system's file chooser, each with its key (#80).
+  const newTab = onQuickOpen && (
+    <MenuTrigger>
+      <Button className="tab-new" data-testid="tab-new" aria-label="Open a file">
+        <Icon name="plus" />
+      </Button>
+      <Popover className="menu-popover" placement="bottom start">
+        <Menu className="menu" onAction={(key) => (key === 'open-file' ? onOpenFile?.() : onQuickOpen())}>
+          <MenuItem id="quick-open" className="menu-item" textValue="Quick open…">
+            <Text slot="label" className="menu-label">
+              Quick open… <MenuKey command="quickOpen" />
+            </Text>
+          </MenuItem>
+          <MenuItem id="open-file" className="menu-item" textValue="Open file…">
+            <Text slot="label" className="menu-label">
+              Open file… <MenuKey command="openFile" />
+            </Text>
+          </MenuItem>
+        </Menu>
+      </Popover>
+    </MenuTrigger>
   );
   return (
     <div className={left ? 'tab-bar title-bar' : 'tab-bar'} data-testid={left ? 'title-bar' : 'tab-bar'} data-tab-drag={view.dragging || undefined}>

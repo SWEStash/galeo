@@ -357,8 +357,9 @@ command line.
 
 **SR-12 — Capability-scoped file access.** Main reads files only when the request follows a user
 action it can attribute: CLI/open-file events, drop grants created in the preload's isolated
-world (`event.isTrusted`), a quick-open selection from the result list main sent, session
-restore, or a link whose target main finds in the source of the tab's document (ADR-004).
+world (`event.isTrusted`), a quick-open selection from the result list main sent, a file the
+reader picked in main's own file chooser (*Open file…*, v0.12: asked for by spending a credit of
+real input; the page never sends a path), session restore, or a link whose target main finds in the source of the tab's document (ADR-004).
 Quick open lists a typed folder (`~/…`, `/…`), and opens any selection, only by spending a
 credit of real input to that window: each key press, click or tap main observes (`input-event`)
 earns one, for a second, at most five held. Following a link the document has spends one too,

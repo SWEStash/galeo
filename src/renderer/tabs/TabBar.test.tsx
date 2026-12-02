@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Tabs } from 'react-aria-components';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TabView } from '../../shared/tabs';
+import { CommandsProvider } from '../commands/useCommands';
 import { TabBar } from './TabBar';
 import type { TabStore, TabsView } from './store';
 
@@ -37,16 +38,18 @@ const view: TabsView = {
 const store = { close: vi.fn(), move: vi.fn(), adopt: vi.fn(), draggedHere: vi.fn(), dragStarted: vi.fn(), dragEnded: vi.fn() } as unknown as TabStore;
 
 async function bar(left: boolean) {
-  const actions = { onOpenFile: vi.fn(), onOverview: vi.fn(), onSearchTabs: vi.fn(), onCommands: vi.fn() };
+  const actions = { onQuickOpen: vi.fn(), onOpenFile: vi.fn(), onOverview: vi.fn(), onSearchTabs: vi.fn(), onCommands: vi.fn() };
   const panel = left ? { width: 220, collapsed: false, onCollapsed: vi.fn(), onWidth: vi.fn() } : null;
   const container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root!.render(
-      <Tabs orientation={left ? 'vertical' : 'horizontal'} selectedKey="b">
-        <TabBar view={view} store={store} start={<span data-testid="chip" />} panel={panel} {...actions} />
-      </Tabs>,
+      <CommandsProvider platform="linux">
+        <Tabs orientation={left ? 'vertical' : 'horizontal'} selectedKey="b">
+          <TabBar view={view} store={store} start={<span data-testid="chip" />} panel={panel} {...actions} />
+        </Tabs>
+      </CommandsProvider>,
     ),
   );
   return actions;
@@ -61,7 +64,6 @@ describe('TabBar', () => {
     ['tab-overview-button', 'Tab overview (Ctrl+Shift+E)', 'onOverview'],
     ['tab-search-button', 'Search tabs (Ctrl+Shift+A)', 'onSearchTabs'],
     ['commands-button', 'Commands (Ctrl+Shift+P)', 'onCommands'],
-    ['tab-new', 'Open file… (Ctrl+P)', 'onOpenFile'],
   ] as const)('%s is named "%s" and runs its command', async (id, name, action) => {
     const actions = await bar(false);
     const button = byId(id);
@@ -70,6 +72,25 @@ describe('TabBar', () => {
     expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     await act(async () => button.click());
     expect(actions[action]).toHaveBeenCalledOnce();
+  });
+
+  it('+ is a menu of quick open and the file chooser, each showing its key (#80)', async () => {
+    const actions = await bar(false);
+    const plus = byId('tab-new');
+    expect(plus.getAttribute('aria-label')).toBe('Open a file');
+    expect(plus.getAttribute('aria-haspopup')).toBe('true');
+    const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent?.includes(name))!;
+    for (const [name, action] of [['Quick open', 'onQuickOpen'], ['Open file', 'onOpenFile']] as const) {
+      await act(async () => plus.click());
+      await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+      const rows = [...document.querySelectorAll('[role="menuitem"]')].map((each) => [each.querySelector('.menu-label')?.firstChild?.textContent?.trim(), each.querySelector('kbd')?.textContent]);
+      expect(rows).toEqual([
+        ['Quick open…', 'Ctrl+P'],
+        ['Open file…', 'Ctrl+O'],
+      ]);
+      await act(async () => item(name).click());
+      expect(actions[action]).toHaveBeenCalledOnce();
+    }
   });
 
   it('with the tabs on top: + follows the last tab inside the strip, then the grip, then the tools', async () => {

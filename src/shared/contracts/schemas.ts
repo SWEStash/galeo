@@ -136,6 +136,7 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'quickOpen.query': z.tuple([quickOpenToken, z.string().max(4096)]),
   'quickOpen.open': z.tuple([quickOpenToken, documentId, z.boolean()]),
   'quickOpen.close': z.tuple([quickOpenToken]),
+  'quickOpen.browse': z.tuple([]),
   'watch.choose': z.tuple([]),
   'watch.stop': z.tuple([]),
   'watch.open': z.tuple([documentId, z.boolean()]),

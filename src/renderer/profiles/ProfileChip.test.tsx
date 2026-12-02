@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACCENTS } from '../../shared/accents';
 import type { ProfilesState } from '../../shared/contracts';
-import { CommandsProvider } from '../commands/useCommands';
+import { CommandsProvider, useCommands } from '../commands/useCommands';
 import { ProfileChip } from './ProfileChip';
 import { fillInput } from '../testing/dom';
 
@@ -33,6 +33,13 @@ function stubBridge() {
   return { profiles, session, bridge, tabs };
 }
 
+/** Commands the page runs, as the window's other parts would take them. */
+const ran: string[] = [];
+function Commands() {
+  useCommands({ quickOpen: () => void ran.push('quickOpen'), openFile: () => void ran.push('openFile') });
+  return null;
+}
+
 async function render(state: ProfilesState = STATE, onAbout: () => void = () => {}) {
   const container = document.createElement('div');
   document.body.append(container);
@@ -41,6 +48,7 @@ async function render(state: ProfilesState = STATE, onAbout: () => void = () => 
   await act(async () =>
     root.render(
       <CommandsProvider platform="linux">
+        <Commands />
         <ProfileChip state={state} onAbout={onAbout} say={say} />
       </CommandsProvider>,
     ),
@@ -103,14 +111,25 @@ describe('ProfileChip (UX F5)', () => {
     expect(onAbout).toHaveBeenCalledTimes(1);
   });
 
-  it('opens a new window of the profile, and Settings, from the menu (mouse paths review)', async () => {
+  it('opens a new window, quick open, the file chooser and Settings from the menu, each showing its key (mouse paths review, #80)', async () => {
     const { bridge, tabs } = stubBridge();
+    ran.length = 0;
     const container = await render();
     await openMenu(container);
-    const names = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
-    expect(names.slice(3, 5)).toEqual(['New window', 'Settings']);
+    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((item) => [item.querySelector('.menu-label')?.firstChild?.textContent?.trim(), item.querySelector('kbd')?.textContent]);
+    expect(rows.slice(3, 7)).toEqual([
+      ['New window', 'Ctrl+N'],
+      ['Quick open…', 'Ctrl+P'],
+      ['Open file…', 'Ctrl+O'],
+      ['Settings', 'Ctrl+,'],
+    ]);
     await act(async () => menuItem('New window')!.click());
     expect(bridge.command).toHaveBeenCalledWith('newWindow');
+    for (const name of ['Quick open', 'Open file']) {
+      await openMenu(container);
+      await act(async () => menuItem(name)!.click());
+    }
+    expect(ran).toEqual(['quickOpen', 'openFile']);
     await openMenu(container);
     await act(async () => menuItem('Settings')!.click());
     expect(tabs.openSettings).toHaveBeenCalledOnce();

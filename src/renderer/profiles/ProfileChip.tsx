@@ -24,7 +24,8 @@ import {
 } from 'react-aria-components';
 import { ACCENTS, accentOf } from '../../shared/accents';
 import type { PreviousSession, ProfileRefusal, ProfileResult, ProfilesState } from '../../shared/contracts';
-import { useCommands } from '../commands/useCommands';
+import { useCommands, useDispatcher } from '../commands/useCommands';
+import { MenuKey } from '../ui/MenuKey';
 import { plural } from '../../shared/words';
 import { logFailure, reportFailure } from '../tabs/closed-tab';
 
@@ -42,13 +43,15 @@ type Editing = { kind: 'new' } | { kind: 'edit' } | { kind: 'delete' } | null;
 
 /**
  * The profile chip at the tab bar's left edge (UX F5): the window's profile by name and accent,
- * and its menu (Ctrl+Shift+M): switch, a new window, Settings, new, edit, delete, restore a previous session.
+ * and its menu (Ctrl+Shift+M): switch, a new window, quick open, open a file, Settings, new, edit, delete,
+ * restore a previous session.
  */
 export function ProfileChip({ state, onAbout, say }: { state: ProfilesState; onAbout: () => void; say: (message: string) => void }) {
   const current = state.profiles.find((profile) => profile.id === state.current);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
   const [previous, setPrevious] = useState<PreviousSession[]>([]);
+  const dispatcher = useDispatcher();
 
   useCommands({ profileMenu: () => setOpen(true) });
 
@@ -73,6 +76,8 @@ export function ProfileChip({ state, onAbout, say }: { state: ProfilesState; onA
     } else if (key.startsWith('restore:')) void window.galeo.session.restorePrevious(Number(key.slice('restore:'.length))).catch(reportFailure(say, "Couldn't restore the previous session"));
     else if (key === 'about') onAbout();
     else if (key === 'new-window') void window.galeo.window.command('newWindow').catch(reportFailure(say, "Couldn't open a window"));
+    else if (key === 'quick-open') dispatcher.run('quickOpen');
+    else if (key === 'open-file') dispatcher.run('openFile');
     else if (key === 'settings') void window.galeo.tabs.openSettings().catch(reportFailure(say, "Couldn't open Settings"));
   };
 
@@ -102,11 +107,25 @@ export function ProfileChip({ state, onAbout, say }: { state: ProfilesState; onA
             </MenuSection>
             <Separator className="menu-separator" />
             <MenuSection>
-              <MenuItem id="new-window" className="menu-item">
-                New window
+              <MenuItem id="new-window" className="menu-item" textValue="New window">
+                <Text slot="label" className="menu-label">
+                  New window <MenuKey command="newWindow" />
+                </Text>
               </MenuItem>
-              <MenuItem id="settings" className="menu-item">
-                Settings
+              <MenuItem id="quick-open" className="menu-item" textValue="Quick open…">
+                <Text slot="label" className="menu-label">
+                  Quick open… <MenuKey command="quickOpen" />
+                </Text>
+              </MenuItem>
+              <MenuItem id="open-file" className="menu-item" textValue="Open file…">
+                <Text slot="label" className="menu-label">
+                  Open file… <MenuKey command="openFile" />
+                </Text>
+              </MenuItem>
+              <MenuItem id="settings" className="menu-item" textValue="Settings">
+                <Text slot="label" className="menu-label">
+                  Settings <MenuKey command="settings" />
+                </Text>
               </MenuItem>
             </MenuSection>
             <Separator className="menu-separator" />

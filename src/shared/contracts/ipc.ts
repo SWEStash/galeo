@@ -175,6 +175,7 @@ export const CHANNELS = [
   'quickOpen.query',
   'quickOpen.open',
   'quickOpen.close',
+  'quickOpen.browse',
   'watch.choose',
   'watch.stop',
   'watch.open',
@@ -337,6 +338,8 @@ export interface Requests {
   'quickOpen.query': [token: string, query: string];
   'quickOpen.open': [token: string, id: string, newWindow: boolean];
   'quickOpen.close': [token: string];
+  /** Asks main's file dialog for files to open in the window (*Open file…*); spends an input credit. */
+  'quickOpen.browse': [];
   /** Asks main's folder dialog for a folder to watch (ADR-034); spends an input credit. */
   'watch.choose': [];
   'watch.stop': [];
@@ -452,6 +455,7 @@ export interface Responses {
   'quickOpen.query': QuickOpenResults;
   'quickOpen.open': void;
   'quickOpen.close': void;
+  'quickOpen.browse': void;
   'watch.choose': void;
   'watch.stop': void;
   'watch.open': void;

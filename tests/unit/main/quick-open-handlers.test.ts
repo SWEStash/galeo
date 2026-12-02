@@ -8,19 +8,26 @@ import { FakeClock, FakeFileSystem } from '../../helpers/fakes';
 
 const from = (id: number) => ({ sender: { id } }) as WindowIpcEvent;
 
-function setup() {
+function setup(picked: readonly string[] = []) {
   let n = 0;
   const fs = new FakeFileSystem({ '/r/.git/HEAD': '', '/r/plan.md': '', '/r/notes.md': '' });
   const quickOpen = new QuickOpen({ fs, clock: new FakeClock(), grants: new SelectionGrants(() => `pick-${++n}`), home: '/home/me', onUpdate: () => {} });
   const opened: [number, string, boolean][] = [];
+  const asked: number[] = [];
+  const openedFiles: [number, readonly string[]][] = [];
   const input = new InputCredits(() => 0);
   const handlers = quickOpenHandlers({
     quickOpen,
     input,
     request: (window) => (window === 9 ? null : { active: '/r/notes.md', tabs: ['/r/notes.md'], recent: [], exclude: [] }),
     open: (window, path, newWindow) => void opened.push([window, path, newWindow]),
+    askFiles: (window) => {
+      asked.push(window);
+      return Promise.resolve(picked);
+    },
+    openFiles: (window, paths) => void openedFiles.push([window, paths]),
   });
-  return { quickOpen, handlers, opened, input };
+  return { quickOpen, handlers, opened, input, asked, openedFiles };
 }
 
 describe('quickOpenHandlers', () => {
@@ -86,5 +93,23 @@ describe('quickOpenHandlers', () => {
     input.received(1);
     await handlers['quickOpen.open']([token, tab.id, false], from(1));
     expect(opened).toEqual([[1, '/r/notes.md', false]]);
+  });
+
+  it("Open file… asks main's dialog for the sender window and opens what was picked there, only after real input", async () => {
+    const { handlers, input, asked, openedFiles } = setup(['/r/plan.md', '/r/notes.md']);
+    await expect(async () => handlers['quickOpen.browse']([], from(1))).rejects.toThrow('no input');
+    expect(asked).toEqual([]);
+    input.received(1);
+    await handlers['quickOpen.browse']([], from(1));
+    expect(asked).toEqual([1]);
+    expect(openedFiles).toEqual([[1, ['/r/plan.md', '/r/notes.md']]]);
+  });
+
+  it('a cancelled Open file… opens nothing', async () => {
+    const { handlers, input, asked, openedFiles } = setup([]);
+    input.received(2);
+    await handlers['quickOpen.browse']([], from(2));
+    expect(asked).toEqual([2]);
+    expect(openedFiles).toEqual([]);
   });
 });

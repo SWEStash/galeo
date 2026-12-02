@@ -5,6 +5,8 @@ export type Platform = 'linux' | 'darwin' | 'win32';
 /** The v0.1 shortcuts (UX §5). `CmdOrCtrl` is Cmd on macOS and Ctrl elsewhere. */
 const BASE = {
   quickOpen: ['CmdOrCtrl+P'],
+  /** The system's file chooser (#80). */
+  openFile: ['CmdOrCtrl+O'],
   commandPalette: ['CmdOrCtrl+Shift+P'],
   find: ['CmdOrCtrl+F'],
   findNext: ['F3'],

@@ -160,6 +160,7 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       query: vi.fn().mockResolvedValue({ token: 'qo-1', query: '', sections: [] }),
       open: vi.fn().mockResolvedValue(undefined),
       close: vi.fn().mockResolvedValue(undefined),
+      browse: vi.fn().mockResolvedValue(undefined),
       onResults: vi.fn(() => () => {}),
     },
     watch: {

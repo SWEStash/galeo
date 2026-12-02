@@ -1069,6 +1069,8 @@ function start(initialMode: StartupMode): void {
             if (newWindow) await enqueue(() => openRouted({ profile: profile.id, newWindow: true }, [file]));
             else await openInWindow(windowId, [file]);
           },
+          askFiles: (windowId) => askFiles(windowId, activeFolder(windowId)),
+          openFiles: (windowId, paths) => openInWindow(windowId, paths),
         }),
       },
       trustedOrigins(runtime),
@@ -1195,6 +1197,20 @@ async function askFolder(windowId: number, start: string | null): Promise<string
   const owner = windowOf(windowId);
   const { canceled, filePaths } = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
   return canceled ? null : (filePaths[0] ?? null);
+}
+
+/**
+ * Main's own file dialog for *Open file…*: the files the reader picked, none when cancelled. It
+ * starts in the active tab's folder, else home. Unpackaged test runs answer with
+ * `GALEO_TEST_OPEN_FILES`, paths joined by the platform's path delimiter (empty: cancelled).
+ */
+async function askFiles(windowId: number, start: string | null): Promise<readonly string[]> {
+  const answer = !app.isPackaged ? process.env['GALEO_TEST_OPEN_FILES'] : undefined;
+  if (answer !== undefined) return answer ? answer.split(path.delimiter) : [];
+  const options = { title: 'Open file', defaultPath: start ?? app.getPath('home'), properties: ['openFile' as const, 'multiSelections' as const] };
+  const owner = windowOf(windowId);
+  const { canceled, filePaths } = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+  return canceled ? [] : filePaths;
 }
 
 /** Asks, in a native dialog the page can't answer for itself, whether a burst of opens may go on. */

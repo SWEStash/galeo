@@ -16,6 +16,7 @@ interface CommandInfo {
 /** Every command's name in the palette (UX §5: every shortcut is also a palette command). */
 export const COMMANDS = {
   quickOpen: { label: 'Quick open', group: 'File', runs: 'page' },
+  openFile: { label: 'Open file…', group: 'File', runs: 'page' },
   commandPalette: { label: 'Command palette', group: 'App', runs: 'page' },
   find: { label: 'Find', group: 'Find', runs: 'page' },
   findNext: { label: 'Find next', group: 'Find', runs: 'page' },
