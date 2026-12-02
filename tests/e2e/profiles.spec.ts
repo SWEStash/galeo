@@ -8,6 +8,7 @@ import { appDirs, launchApp, launchSecond, removeTempHome, tempHome } from '../h
 const docs = path.resolve(import.meta.dirname, '../fixtures/docs');
 const basic = path.join(docs, 'basic.md');
 const gfm = path.join(docs, 'gfm.md');
+const math = path.join(docs, 'math.md');
 
 const paths = async (page: Page) => (await page.evaluate(() => window.galeo.tabs.snapshot())).tabs.map((tab) => tab.path);
 const titles = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort());
@@ -114,6 +115,66 @@ test('switching to a stopped profile starts it with its session', async () => {
     await window.getByRole('menuitem', { name: /Beta/ }).click();
     const restored = await back;
     await expect.poll(() => paths(restored)).toEqual([gfm]);
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});
+
+test('switching profile from an empty window closes it once the other profile shows; its profile stops', async () => {
+  const home = tempHome();
+  const { app, window, close } = await launchApp([], { home });
+  try {
+    await expect.poll(() => paths(window)).toEqual([]);
+    // Beta exists and is stopped: switching to it has to wait for its new window to show.
+    const opened = app.waitForEvent('window');
+    expect(launchSecond(home, ['--profile', 'Beta', '--', gfm]).status).toBe(0);
+    const first = await opened;
+    const stopped = first.waitForEvent('close');
+    await pressInMain(app, first, 'W', true);
+    await stopped;
+
+    const back = app.waitForEvent('window');
+    const gone = window.waitForEvent('close');
+    await menuAction(window, /Beta/);
+    const beta = await back;
+    await gone;
+    await expect.poll(() => paths(beta)).toEqual([gfm]);
+    expect(app.windows()).toEqual([beta]);
+    // The empty window was default's only one: default stopped, as a close by hand stops it.
+    await chip(beta).click();
+    await expect(beta.getByRole('menuitem', { name: /default/ })).toContainText('Not open');
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});
+
+test('switching profile from a window with a tab keeps it; the closed empty window never comes back', async () => {
+  const home = tempHome();
+  const { app, window, close } = await launchApp(['--', basic, gfm], { home });
+  try {
+    await expect.poll(() => paths(window)).toEqual([basic, gfm]);
+    // A closed tab, older than the empty window's close: Ctrl+Shift+T brings back the newer of the two.
+    await expect(window.getByRole('tab')).toHaveCount(2);
+    await window.keyboard.press('ControlOrMeta+W');
+    await expect(window.getByRole('tab')).toHaveCount(1);
+    const blankOpened = app.waitForEvent('window');
+    await pressInMain(app, window, 'N');
+    const blank = await blankOpened;
+    const betaOpened = app.waitForEvent('window');
+    expect(launchSecond(home, ['--profile', 'Beta', '--', math]).status).toBe(0);
+    const beta = await betaOpened;
+    await expect.poll(() => paths(beta)).toEqual([math]);
+
+    const gone = blank.waitForEvent('close');
+    await menuAction(blank, /Beta/);
+    await gone;
+    await menuAction(window, /Beta/);
+    await expect.poll(() => app.windows().length).toBe(2);
+    await window.keyboard.press('ControlOrMeta+Shift+T');
+    await expect.poll(async () => (await paths(window)).sort()).toEqual([basic, gfm].sort());
+    expect(app.windows()).toHaveLength(2);
   } finally {
     await close();
     removeTempHome(home);

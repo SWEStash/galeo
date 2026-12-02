@@ -157,7 +157,8 @@ profile. Multiple selected files open as tabs in selection order.
   Undo" (Undo deletes it and re-routes the files), or Profile menu → New profile (name + accent
   colour picked from a preset palette; theme inherited from global).
 - **Switch**: Profile menu lists running profiles (focus their last window) and stopped ones
-  (start them, restoring their session).
+  (start them, restoring their session). (v0.12) Switching from a window with no tabs and no
+  watched folder closes it once the other profile's window shows; a window with either stays.
 - **Rename / recolour**: Profile menu → Edit. Renaming keeps sessions and settings.
 - **Delete**: confirmation dialog naming what is lost ("the profile's session and settings; your
   files are not touched"). The `default` profile cannot be deleted. (v0.7) Deleting a profile also
