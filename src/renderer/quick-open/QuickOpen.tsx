@@ -194,7 +194,11 @@ function Entry({ entry, onFill }: { entry: QuickOpenEntry; onFill: (entry: Quick
     <ListBoxItem id={entry.id} textValue={entry.detail ? `${entry.name} ${entry.detail}` : entry.name} className="quick-open-item">
       <Text slot="label" className="quick-open-label">
         <span className="quick-open-name">{entry.name}</span>
-        {entry.detail && <span className="quick-open-detail">{entry.detail}</span>}
+        {entry.detail && (
+          <span className="quick-open-detail">
+            <bdi>{entry.detail}</bdi>
+          </span>
+        )}
       </Text>
       <Text slot="description" className="visually-hidden">
         Tab fills in its path

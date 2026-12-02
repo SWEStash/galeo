@@ -230,6 +230,8 @@ placement is not restorable on Wayland).
   end of the row under the pointer and of the highlighted row does the same with the mouse. Each
   row's description tells a screen reader that Tab fills in its path; filling says "Filled …".
   With no result highlighted, Tab moves focus as usual.
+- (v0.12, #123) The list never scrolls sideways: a name too long for its row wraps, and its folder
+  goes under it, losing its start rather than its end. Tab search lists rows the same way.
 - The tab bar's `+` button opens it too: (v0.12, #80) its menu has *Quick open…* (Ctrl+P) and
   *Open file…* (Ctrl+O, the system's file chooser), each showing its key.
 

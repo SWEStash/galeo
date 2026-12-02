@@ -627,12 +627,16 @@ body,
 .quick-open-label {
   display: flex;
   flex: 1;
-  gap: var(--galeo-space-lg);
+  flex-wrap: wrap;
+  gap: 0 var(--galeo-space-lg);
   align-items: baseline;
   min-width: 0;
 }
+/* The list never scrolls sideways (#123): a name too long for the row wraps, and its folder goes to
+   the next line, losing its start rather than the end that tells files apart. */
 .quick-open-name {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 /* Find in all tabs (ADR-024): the field with its Match case toggle; each tab's header keeps its name's case. */
 .find-all-field {
@@ -678,6 +682,7 @@ body,
 }
 /* The fill icon (Tab's mouse shortcut) shows on the row under the pointer and the highlighted one. */
 .quick-open-fill {
+  flex: none;
   visibility: hidden;
   padding: 0 var(--galeo-space-xs);
   border-radius: var(--galeo-radius-sm);
@@ -693,11 +698,18 @@ body,
   background: var(--galeo-chrome-press);
 }
 .quick-open-detail {
+  flex: 1 1 12em;
+  min-width: 0;
   overflow: hidden;
   color: var(--galeo-color-muted);
   font-size: var(--galeo-text-sm);
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl;
+}
+.quick-open-detail > bdi {
+  direction: ltr;
 }
 /* The palette: a command's name, its keys at the end of the row. */
 .palette-label {
