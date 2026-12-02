@@ -30,4 +30,22 @@ describe('createRenderedFinder', () => {
     finder.clear();
     scroller.remove();
   });
+  it('opens the closed details around the current match, and only those; they stay open after clear', () => {
+    const article = document.createElement('article');
+    article.innerHTML =
+      '<details id="outer"><summary>Front matter</summary><details id="inner"><summary>more</summary><p>plan one</p></details></details>' +
+      '<details id="other"><summary>s</summary><p>plan two</p></details>';
+    const scroller = document.createElement('div');
+    scroller.append(article);
+    document.body.append(scroller);
+    const open = (id: string) => article.querySelector<HTMLDetailsElement>(`#${id}`)!.open;
+    const finder = createRenderedFinder(article, () => scroller);
+    expect(finder.find('plan', { caseSensitive: false }).total).toBe(2);
+    expect([open('outer'), open('inner'), open('other')]).toEqual([true, true, false]);
+    finder.step(1);
+    expect(open('other')).toBe(true);
+    finder.clear();
+    expect([open('outer'), open('inner'), open('other')]).toEqual([true, true, true]);
+    scroller.remove();
+  });
 });

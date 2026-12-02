@@ -40,6 +40,11 @@ export function createRenderedFinder(article: HTMLElement, scrollerOf: () => HTM
       }
     }
     if (!range) return;
+    // A match in a closed `details` (collapsed front matter, or one in the Markdown) opens it, and
+    // every closed one around it, to be seen; they stay open for the reader to close again.
+    for (let details = range.startContainer.parentElement?.closest('details'); details && article.contains(details); details = details.parentElement?.closest('details')) {
+      details.open = true;
+    }
     // The current match goes to the middle of the view (UX F9).
     const box = range.getBoundingClientRect();
     const scroller = scrollerOf();

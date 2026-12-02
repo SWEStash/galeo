@@ -240,7 +240,8 @@ Matches highlighted; the current match scrolls into the middle third of the view
 and keeps the scroll position at the current match. (v0.11, #70) The bar's × button closes it
 too. With text selected on one line, in the rendered view or the editor, Ctrl+F puts it in the
 field and starts from it, also when the bar is already open. A selection over several lines
-leaves the field as it was.
+leaves the field as it was. (v0.12, #112) A current match inside a closed `details` (collapsed
+front matter, or one in the Markdown) opens it, and it stays open after the bar closes.
 
 In edit mode, Ctrl+H opens the same bar with a replace row (v0.2): *Replace with*, *Replace*
 (or Enter in that field) swaps the current match and selects the next, *Replace all* swaps every
