@@ -283,3 +283,41 @@ test('a choice main refuses says so in the status bar, and opens nothing', async
     }
   });
 });
+
+test('a file name too long for the row wraps: neither quick open nor tab search scrolls sideways (#123)', async () => {
+  const home = tempHome();
+  const folder = path.join(home, 'a-folder-with-a-long-name-of-its-own', 'and-one-more-level-below-it');
+  mkdirSync(folder, { recursive: true });
+  const long = path.join(folder, `${'a-very-long-file-name-'.repeat(8)}end.md`);
+  const short = path.join(folder, 'short.md');
+  writeFileSync(long, '# Long\n');
+  writeFileSync(short, '# Short\n');
+  const { window, close } = await launchApp(['--', short, long], { home });
+  const sideways = (list: ReturnType<Page['getByTestId']>) => list.evaluate((element) => element.scrollWidth - element.clientWidth);
+  try {
+    await expect(window.getByRole('tab')).toHaveCount(2);
+    await window.keyboard.press('ControlOrMeta+P');
+    const list = window.getByTestId('quick-open-list');
+    const row = option(window, /a-very-long-file-name/);
+    await expect(row).toBeVisible();
+    expect(await sideways(list)).toBe(0);
+    // Its folder keeps its end, the part that tells files apart, and its fill icon stays in sight.
+    await expect(row.locator('.quick-open-detail')).toBeInViewport({ ratio: 1 });
+    await window.keyboard.press('ArrowDown');
+    await window.keyboard.press('ArrowDown');
+    await expect(row).toHaveAttribute('data-focused', 'true');
+    await expect(row.locator('.quick-open-fill')).toBeInViewport({ ratio: 1 });
+    // ←/→ still move the caret in the field.
+    await field(window).fill('short');
+    await window.keyboard.press('ArrowLeft');
+    expect(await field(window).evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(4);
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('ControlOrMeta+Shift+A');
+    const tabs = window.getByTestId('tab-search').getByRole('listbox');
+    await expect(tabs.getByRole('option')).toHaveCount(2);
+    expect(await sideways(tabs)).toBe(0);
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});

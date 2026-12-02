@@ -137,16 +137,20 @@ export function TabSearch({
                     <Collection items={section.rows} idScope={section.id}>
                       {(row) => (
                         <ListBoxItem id={row.key} textValue={`${row.name} ${row.detail}`} className="quick-open-item">
-                          <span className="quick-open-name">
-                            {row.name}
-                            {!row.closed && updated.has(row.id) && (
-                              <span className="tab-indicator" data-indicator="changed on disk" title="changed on disk">
-                                <span aria-hidden="true"> •</span>
-                                <span className="visually-hidden">, changed on disk</span>
-                              </span>
-                            )}
+                          <span className="quick-open-label">
+                            <span className="quick-open-name">
+                              {row.name}
+                              {!row.closed && updated.has(row.id) && (
+                                <span className="tab-indicator" data-indicator="changed on disk" title="changed on disk">
+                                  <span aria-hidden="true"> •</span>
+                                  <span className="visually-hidden">, changed on disk</span>
+                                </span>
+                              )}
+                            </span>
+                            <span className="quick-open-detail">
+                              <bdi>{row.detail}</bdi>
+                            </span>
                           </span>
-                          <span className="quick-open-detail">{row.detail}</span>
                         </ListBoxItem>
                       )}
                     </Collection>
