@@ -58,7 +58,7 @@ the [decision records](../decisions/)).
 | **Find bar** | In-document search, top-right overlay, clear of the outline when it is open | Ctrl+F / Esc, or its × (v0.11) |
 | **Outline panel** | Heading tree of the active Markdown document (top-level keys for YAML and TOML), right side; (v0.6) a heading with task items under it (up to the next heading) shows them done of all, "2/5", at the end of its row, read as "(2 of 5 tasks done)" | Ctrl+Shift+O (toggle) / Esc, or its × (v0.11) |
 | **Viewer** (diagrams and images) | One Mermaid diagram or document image filling the window, fitted: zoom (− / + buttons and keys, the wheel around the pointer), pan (drag, arrows), 0 fits, 1 shows it at 100 %; (v0.7) a diagram's Save as SVG… or Save as PNG… (main asks where) | A diagram's or image's ⤢ Expand button (on hover or keyboard focus), or a click on an image that isn't a link; images smaller than 48 px both ways (icons, badges) don't offer it / Esc, focus back on the button (owner, 2026-10-06) |
-| **Profile menu** | Switch / new / rename / delete profile, open profile settings, About galeo (v0.3); (v0.7) New window and Settings | Click profile chip or Ctrl+Shift+M |
+| **Profile menu** | Switch / new / rename / delete profile, open profile settings, About galeo (v0.3); (v0.7) New window and Settings; (v0.12) Quick open… and Open file…, each item showing its key | Click profile chip or Ctrl+Shift+M |
 | **Watched folder panel** (v0.8) | The files created or changed in the window's watched folder, newest first (F21) | `--watch`, *Watch folder…*, the title-bar folder button, Ctrl+Shift+D / its close button |
 | **Settings tab** | Global and per-profile settings, opened as a special tab | Ctrl+, |
 
@@ -230,7 +230,8 @@ placement is not restorable on Wayland).
   end of the row under the pointer and of the highlighted row does the same with the mouse. Each
   row's description tells a screen reader that Tab fills in its path; filling says "Filled …".
   With no result highlighted, Tab moves focus as usual.
-- The tab bar's `+` button opens it too ("Open file… (Ctrl+P)").
+- The tab bar's `+` button opens it too: (v0.12, #80) its menu has *Quick open…* (Ctrl+P) and
+  *Open file…* (Ctrl+O, the system's file chooser), each showing its key.
 
 ### F9 — Find in document (Ctrl+F)
 
@@ -579,6 +580,7 @@ the native menu on the active tab.
 | Action | Shortcut | Notes |
 |---|---|---|
 | Quick open | Ctrl+P | Overrides print (print is not in v0.1) |
+| Open file… (v0.12) | Ctrl+O | The system's file chooser; with Vim keys in edit mode, galeo takes Ctrl+O, not Vim |
 | Fill in the highlighted path (quick open) | Tab | F8; the row's fill icon with the mouse |
 | Command palette | Ctrl+Shift+P | |
 | Find / next / previous | Ctrl+F / Enter, F3 / Shift+Enter, Shift+F3 | |

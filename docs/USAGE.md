@@ -142,10 +142,14 @@ gh attestation verify galeo_<version>_amd64.deb --repo SWEStash/galeo
   Explorer, *Open With* offers it for the same types except source code.
 - **Drag and drop**: drop files from Files onto the document (they open after the tab shown) or
   onto the tab bar (they open where the caret is). Dropping a folder opens quick open on it.
-- **Quick open** (Ctrl+P, or the `+` in the tab bar): type part of a file name to search the open
+- **Quick open** (Ctrl+P, or *Quick open…* under the `+` in the tab bar): type part of a file name to search the open
   tabs, recent files and the repository of the file shown. Type `~/` or `/` to browse any folder.
   Enter opens the file; Ctrl+Enter opens it in a new window. Tab (or the ⇥ icon at the end of a row)
   fills in the highlighted file's path instead, to edit it or go on into its folder.
+- **Open file…** (Ctrl+O, or under the `+` in the tab bar): the system's file chooser, starting in the
+  shown file's folder (or your home folder). Each file you pick opens in a tab of the window.
+
+The profile menu (Ctrl+Shift+M) has *Quick open…* and *Open file…* too, beside *New window*.
 
 A file already open in the window gets focused, not opened twice, also when its name is typed in
 another case on a disk that ignores case (macOS and Windows usually do). A path that doesn't exist opens
@@ -284,7 +288,7 @@ galeo reads nothing in the folder until you open a file: the list comes from fil
 
 - **Ctrl+E** puts the shown file in edit mode: the source view takes your typing, the tab shows
   `✎`, and the status bar says *Editing*. Ctrl+E again goes back to reading. An empty file
-  can't be edited. A file you opened from a link, a drop, quick open or recent files asks once,
+  can't be edited. A file you opened from a link, a drop, quick open, *Open file…* or recent files asks once,
   naming its full path, before its first edit; files you open from Files or the command line
   don't ask.
 - **Ctrl+U** in edit mode switches between the editor and the rendered view (or the tree or table)

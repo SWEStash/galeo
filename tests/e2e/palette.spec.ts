@@ -13,6 +13,7 @@ const capabilityKeys = (app: ElectronApplication) => app.evaluate(() => (globalT
 /** Every row of the UX keyboard map, as the palette names it, with its keys off macOS and on it. */
 const KEYBOARD_MAP: [label: string, keys: string[], macKeys: string[]][] = [
   ['Quick open', ['Ctrl+P'], ['⌘P']],
+  ['Open file…', ['Ctrl+O'], ['⌘O']],
   ['Command palette', ['Ctrl+Shift+P'], ['⇧⌘P']],
   ['Find', ['Ctrl+F'], ['⌘F']],
   ['Find next', ['F3'], ['F3']],

@@ -182,7 +182,8 @@ body,
   align-items: center;
 }
 
-.menu-description {
+.menu-description,
+.menu-key {
   margin-left: auto;
   color: var(--galeo-color-muted);
   font-size: var(--galeo-text-sm);
@@ -707,7 +708,8 @@ body,
   display: flex;
   gap: var(--galeo-space-xs);
 }
-.palette-keys kbd {
+.palette-keys kbd,
+.menu-key {
   padding: 0 var(--galeo-space-sm);
   border: 1px solid var(--galeo-color-border);
   border-bottom-width: 2px;

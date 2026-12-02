@@ -229,7 +229,7 @@ describe('document channel arguments (SR-11)', () => {
     for (const bad of [[], [0], [4], [1.5], ['1'], [1, 2]]) expect(accepts('session.restorePrevious', bad)).toBe(false);
   });
 
-  it.each(['tabs.snapshot', 'tabs.reopenClosed', 'settings.get', 'session.previous', 'recent.list', 'recent.clear'] as const)('%s takes nothing', (channel) => {
+  it.each(['tabs.snapshot', 'tabs.reopenClosed', 'settings.get', 'session.previous', 'recent.list', 'recent.clear', 'quickOpen.browse'] as const)('%s takes nothing', (channel) => {
     expect(accepts(channel, [])).toBe(true);
     expect(accepts(channel, [ID])).toBe(false);
   });

@@ -1,4 +1,5 @@
-import { commandFor, tabNumberFor, type Command, type Platform } from '../../shared/keymap';
+import { formatKeys } from '../../shared/commands';
+import { commandFor, keymap, tabNumberFor, type Command, type Platform } from '../../shared/keymap';
 
 interface CommandContext {
   /** The key was pressed in a text field (End and Alt+arrows edit the text there). */
@@ -25,6 +26,11 @@ export class CommandDispatcher {
     const list = this.handlers.get(command) ?? [];
     this.handlers.set(command, [...list, handler]);
     return () => this.handlers.set(command, (this.handlers.get(command) ?? []).filter((each) => each !== handler));
+  }
+
+  /** The first key that runs the command, as the reader sees it on this platform; null for none. */
+  keyLabel(command: Command): string | null {
+    return formatKeys(keymap(this.platform)[command], this.platform)[0] ?? null;
   }
 
   /** Whether a handler took the command; the latest registered is asked first. */

@@ -225,6 +225,7 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'quickOpen.query': (token, query) => ({ token, query, sections: [] }),
     'quickOpen.open': () => {},
     'quickOpen.close': () => {},
+    'quickOpen.browse': () => say('Opening a file from your disk needs the app.'),
     'watch.choose': () => say('Watching a folder needs the app.'),
     'watch.stop': () => {},
     'watch.open': () => {},

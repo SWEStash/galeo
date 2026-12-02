@@ -12,7 +12,7 @@ import { useTabShortcuts } from './app/useTabShortcuts';
 import { useTabsPosition } from './app/useTabsPosition';
 import { useTransientMessage } from './app/useTransientMessage';
 import { useUnsavedGuards } from './app/useUnsavedGuards';
-import { CommandsProvider, useCommands } from './commands/useCommands';
+import { CommandsProvider, useCommands, useDispatcher } from './commands/useCommands';
 import { baselines } from './document/change-marks';
 import { setCustomCss } from './document/host';
 import type { FindRequest } from './document/requests';
@@ -160,6 +160,7 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
   const [workerReady, setWorkerReady] = useState(false);
   const [client, setClient] = useState<RenderClient | null>(null);
   const { view, store } = useTabs();
+  const dispatcher = useDispatcher();
   const panelIds = useRef<string[]>([]);
   const panels = useMemo(() => {
     panelIds.current = panelOrder(panelIds.current, view.tabs.map((tab) => tab.id));
@@ -295,7 +296,8 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
           view={view}
           store={store}
           start={profiles && <ProfileChip state={profiles} say={setMessage} onAbout={() => openAbout('[data-testid="profile-chip"]')} />}
-          onOpenFile={openQuickOpen}
+          onQuickOpen={openQuickOpen}
+          onOpenFile={() => dispatcher.run('openFile')}
           onOverview={openOverview}
           onSearchTabs={openTabSearch}
           onCommands={openPalette}

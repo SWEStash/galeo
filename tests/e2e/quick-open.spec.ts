@@ -201,6 +201,7 @@ test('a typed folder path lists its files and folders; choosing a folder goes in
     const { window, close } = await launchApp(['--', path.join(root, 'README.md')], { home });
     try {
       await window.getByTestId('tab-new').click();
+      await window.getByRole('menuitem', { name: 'Quick open…' }).click();
       await expect(field(window)).toBeFocused();
       // Typed, not filled in: main lists a typed folder only for real key presses (T6).
       await field(window).pressSequentially(`${root}/`);
