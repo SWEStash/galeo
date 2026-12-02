@@ -322,3 +322,85 @@ test('a tab held near the bottom of a side panel that scrolls scrolls it down, a
   }
 });
 
+
+test('resting the pointer on the collapsed panel shows it in full over the document, until the pointer leaves (#121)', async () => {
+  const home = leftHome();
+  const { window, close } = await launchApp(['--', basic, gfm, math], { home });
+  const toggle = window.getByTestId('panel-toggle');
+  const width = () => panel(window).evaluate((element) => element.getBoundingClientRect().width);
+  const documentLeft = async () => (await shownDocument(window).boundingBox())!.x;
+  try {
+    await expect(rows(window)).toHaveCount(3);
+    // Expanded, the pointer on it changes nothing.
+    await rows(window).first().hover();
+    await window.waitForTimeout(500);
+    await expect(panel(window)).not.toHaveAttribute('data-peek');
+    await toggle.click();
+    await expect(panel(window)).toHaveAttribute('data-collapsed', 'true');
+    const left = await documentLeft();
+    const collapsedWidth = await width();
+
+    // The edge drags the panel out: resting there shows nothing.
+    const box = (await panel(window).boundingBox())!;
+    await window.mouse.move(box.x + box.width - 1, box.y + box.height / 2);
+    await window.waitForTimeout(500);
+    await expect(panel(window)).not.toHaveAttribute('data-peek');
+
+    await window.mouse.move(box.x + box.width / 2, box.y + 40, { steps: 4 });
+    await expect(panel(window)).toHaveAttribute('data-peek', 'true');
+    await expect(panel(window)).not.toHaveAttribute('data-collapsed');
+    expect(await width()).toBeGreaterThan(100);
+    // Named rows, not markers.
+    await expect(panel(window).locator('.tab[data-layout="rows"]')).toHaveCount(3);
+    await expect(panel(window).locator('.tab-label', { hasText: 'gfm.md' })).toBeVisible();
+    // Over the document, which doesn't move; the window keeps the panel collapsed.
+    expect(await documentLeft()).toBe(left);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    // A click on a row shows its tab; the panel stays until the pointer leaves.
+    await panel(window).getByRole('tab', { name: /gfm\.md/ }).click();
+    await expect.poll(async () => (await snapshot(window)).active).toBe((await snapshot(window)).tabs.find((tab) => tab.path === gfm)?.id);
+    await expect(panel(window)).toHaveAttribute('data-peek', 'true');
+    await window.mouse.move(box.x + 400, box.y + 200, { steps: 4 });
+    await expect(panel(window)).not.toHaveAttribute('data-peek');
+    await expect(panel(window)).toHaveAttribute('data-collapsed', 'true');
+    await expect(panel(window).locator('.tab[data-layout="markers"]')).toHaveCount(3);
+    expect(await width()).toBe(collapsedWidth);
+
+    // Ctrl+Shift+B while it shows expands it for good.
+    await window.mouse.move(box.x + box.width / 2, box.y + 40, { steps: 4 });
+    await expect(panel(window)).toHaveAttribute('data-peek', 'true');
+    await window.keyboard.press('ControlOrMeta+Shift+B');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel(window)).not.toHaveAttribute('data-peek');
+    expect(await documentLeft()).toBeGreaterThan(left);
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});
+
+test('a drag over the collapsed panel shows it in full at once, and leaving collapses it (#121)', async () => {
+  const home = leftHome();
+  const { window, close } = await launchApp(['--', basic, gfm], { home });
+  const drag = (type: 'dragenter' | 'dragleave') =>
+    panel(window).locator('.tab-strip').evaluate((strip, type) => {
+      const box = strip.getBoundingClientRect();
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData('Files', '');
+      strip.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: box.left + 10, clientY: box.top + 20, dataTransfer, relatedTarget: null }));
+    }, type);
+  try {
+    await expect(rows(window)).toHaveCount(2);
+    await window.getByTestId('panel-toggle').click();
+    await expect(panel(window)).toHaveAttribute('data-collapsed', 'true');
+    await drag('dragenter');
+    await expect(panel(window)).toHaveAttribute('data-peek', 'true');
+    await drag('dragleave');
+    await expect(panel(window)).not.toHaveAttribute('data-peek');
+    await expect(panel(window)).toHaveAttribute('data-collapsed', 'true');
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});

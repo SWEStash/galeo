@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabView } from '../../shared/tabs';
-import { markerOf, rowName, titleText } from './side-panel';
+import { markerOf, panelPeek, PEEK_HIDE_MS, PEEK_SHOW_MS, rowName, titleText } from './side-panel';
 import type { TabStatus } from './store';
 
 const status = (change: Partial<TabStatus>): TabStatus => ({
@@ -59,5 +59,65 @@ describe('titleText', () => {
     expect(titleText([plan, settings], 's')).toBe('Settings');
     expect(titleText([{ id: 'n', path: '/notes' }], 'n')).toBe('notes');
     expect(titleText([], null)).toBe('');
+  });
+});
+
+describe('panelPeek', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const peek = () => {
+    const changes: boolean[] = [];
+    return { changes, peek: panelPeek((shown) => changes.push(shown)) };
+  };
+
+  it('shows once the pointer has rested a moment, and moving on it does not restart the wait', () => {
+    const { changes, peek: panel } = peek();
+    panel.enter();
+    vi.advanceTimersByTime(PEEK_SHOW_MS - 50);
+    panel.enter();
+    vi.advanceTimersByTime(50);
+    expect(changes).toEqual([true]);
+  });
+
+  it('passing over it does nothing', () => {
+    const { changes, peek: panel } = peek();
+    panel.enter();
+    vi.advanceTimersByTime(PEEK_SHOW_MS / 2);
+    panel.leave();
+    vi.advanceTimersByTime(PEEK_SHOW_MS + PEEK_HIDE_MS);
+    expect(changes).toEqual([]);
+  });
+
+  it('collapses a moment after the pointer leaves, unless it comes back first', () => {
+    const { changes, peek: panel } = peek();
+    panel.show();
+    panel.leave();
+    vi.advanceTimersByTime(PEEK_HIDE_MS - 1);
+    panel.enter();
+    vi.advanceTimersByTime(PEEK_HIDE_MS);
+    expect(changes).toEqual([true]);
+    panel.leave();
+    vi.advanceTimersByTime(PEEK_HIDE_MS);
+    expect(changes).toEqual([true, false]);
+  });
+
+  it('show and hide act at once and drop what was waiting', () => {
+    const { changes, peek: panel } = peek();
+    panel.enter();
+    panel.hide();
+    vi.advanceTimersByTime(PEEK_SHOW_MS);
+    expect(changes).toEqual([]);
+    panel.show();
+    panel.show();
+    panel.hide();
+    expect(changes).toEqual([true, false]);
+  });
+
+  it('dispose drops a pending change', () => {
+    const { changes, peek: panel } = peek();
+    panel.enter();
+    panel.dispose();
+    vi.advanceTimersByTime(PEEK_SHOW_MS);
+    expect(changes).toEqual([]);
   });
 });

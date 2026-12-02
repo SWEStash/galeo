@@ -27,3 +27,51 @@ export function titleText(tabs: readonly TabView[], active: string | null): stri
   if (!tab) return '';
   return tab.folder ? `${rowName(tab)} · ${tab.folder}` : rowName(tab);
 }
+
+/** The pointer rests this long on the collapsed panel before it shows in full (passing over it does nothing). */
+export const PEEK_SHOW_MS = 250;
+/** Out of the shown panel this long, it collapses again (a pointer that slips out and back keeps it). */
+export const PEEK_HIDE_MS = 300;
+
+export interface PanelPeek {
+  /** The pointer is on the collapsed panel: it shows after a moment, or stays shown. */
+  enter(): void;
+  /** Shows it now: a drag over it. */
+  show(): void;
+  /** The pointer left: it collapses after a moment, unless it comes back. */
+  leave(): void;
+  /** Collapses it now (and drops a pending show). */
+  hide(): void;
+  dispose(): void;
+}
+
+/**
+ * When the collapsed side panel shows in full while the pointer is on it (#121): `onChange` hears each
+ * change. A show and a hide never wait at the same time; the latest gesture wins.
+ */
+export function panelPeek(onChange: (shown: boolean) => void, { showAfter = PEEK_SHOW_MS, hideAfter = PEEK_HIDE_MS } = {}): PanelPeek {
+  let shown = false;
+  let pending: { to: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+  const cancel = () => {
+    if (pending) clearTimeout(pending.timer);
+    pending = null;
+  };
+  const set = (next: boolean) => {
+    cancel();
+    if (next === shown) return;
+    shown = next;
+    onChange(next);
+  };
+  const later = (to: boolean, ms: number) => {
+    if (pending?.to === to) return;
+    cancel();
+    if (shown !== to) pending = { to, timer: setTimeout(() => set(to), ms) };
+  };
+  return {
+    enter: () => later(true, showAfter),
+    show: () => set(true),
+    leave: () => later(false, hideAfter),
+    hide: () => set(false),
+    dispose: cancel,
+  };
+}
