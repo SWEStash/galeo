@@ -29,7 +29,8 @@ export function profileHandlers<P extends HandlerProfile>(deps: {
   state: (current: string) => Promise<ProfilesState>;
   profileIds: () => Promise<readonly string[]>;
   enqueue: <T>(task: () => Promise<T>) => Promise<T>;
-  open: (profile: string) => Promise<unknown>;
+  /** Opens the profile's windows, asked from the window `from`. */
+  open: (profile: string, from: number) => Promise<unknown>;
   create: (name: string, accent: string | null) => Promise<ProfileResult>;
   update: (profile: P, name: string, accent: string | null) => Promise<ProfileResult>;
   remove: (profile: string) => Promise<void>;
@@ -42,9 +43,9 @@ export function profileHandlers<P extends HandlerProfile>(deps: {
   const { profileOf, state, profileIds, enqueue, open, create, update, remove, undoable, undo, input, unsaved } = deps;
   return {
     'profiles.list': (_args, event) => state(profileOf(event.sender.id)?.id ?? DEFAULT_PROFILE),
-    'profiles.open': async ([id]) => {
+    'profiles.open': async ([id], event) => {
       if (!(await profileIds()).includes(id)) throw new Error('no such profile');
-      await enqueue(() => open(id));
+      await enqueue(() => open(id, event.sender.id));
     },
     'profiles.create': ([name, accent]) => enqueue(() => create(name, accent)),
     'profiles.update': ([name, accent], event) => {

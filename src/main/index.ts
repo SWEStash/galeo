@@ -837,6 +837,23 @@ function start(initialMode: StartupMode): void {
     return decision;
   };
 
+  /**
+   * The profile menu switching profile: the other profile's windows come up, and the window it was
+   * asked from closes once one of them shows, if it holds no tab and watches no folder: a bare launch
+   * into the wrong profile then costs no window to close by hand.
+   */
+  const switchProfile = async (id: string, from: number) => {
+    await openRouted({ profile: id, newWindow: false }, []);
+    const source = profileOf(from);
+    const window = source?.window(from);
+    if (!source || !window || source.id === id || documents.list(from).length > 0 || folderWatches.saved(from)) return;
+    const target = running.get(id)?.windows.at(-1);
+    const close = () => !window.isDestroyed() && documents.list(from).length === 0 && !folderWatches.saved(from) && window.close();
+    if (!target || target.isVisible()) return void close();
+    // Not waited for: the routing queue goes on while the window loads.
+    target.once('show', close);
+  };
+
   const openRequest = async (request: OpenRequest) => {
     const parsedRequest = parseArgv(request.argv, { cwd: request.cwd, forwarded: request.source !== 'launch', resolve: path.resolve });
     if (!parsedRequest.ok) return void console.warn(`galeo: open request ignored: ${parsedRequest.error}`);
@@ -1007,7 +1024,7 @@ function start(initialMode: StartupMode): void {
           state: profilesState,
           profileIds: async () => (await catalog.list()).map((profile) => profile.id),
           enqueue,
-          open: (id) => openRouted({ profile: id, newWindow: false }, []),
+          open: (id, from) => switchProfile(id, from),
           create: createProfile,
           update: updateProfile,
           remove: (id) => removeProfile(id, []),
