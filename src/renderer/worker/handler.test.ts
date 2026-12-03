@@ -111,6 +111,23 @@ describe('render worker messages', () => {
     expect(transfers).toEqual([[]]);
   });
 
+  it('reads a diff, handing its line arrays over, and says "none" for text with no file in it (ADR-039)', async () => {
+    const replies: unknown[] = [];
+    const transfers: unknown[][] = [];
+    const load = vi.fn(async () => ({ markdown: async () => result }));
+    const handle = createMessageHandler(load, (reply, transfer) => (replies.push(reply), transfers.push(transfer ?? [])));
+    await handle({ type: 'render', kind: 'diff', id: 4, text: '@@ -1 +1 @@\n-a\n+b\n' });
+    const reply = replies[0] as Extract<WorkerReply, { type: 'diff' }>;
+    expect(reply).toMatchObject({ type: 'diff', id: 4, result: { state: 'diff', diff: { lines: 3 } } });
+    const diff = reply.result.state === 'diff' ? reply.result.diff : null;
+    expect(transfers[0]).toHaveLength(4);
+    expect(transfers[0]).toContain(diff!.kinds.buffer);
+    await handle({ type: 'render', kind: 'diff', id: 5, text: 'just notes\n' });
+    expect(replies[1]).toEqual({ type: 'diff', id: 5, result: { state: 'none' } });
+    expect(transfers[1]).toEqual([]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('ignores messages it does not know', async () => {
     const { handle, replies } = setup({ markdown: async () => result });
     await handle({ type: 'render', kind: 'article', id: 'x', text: 1 });

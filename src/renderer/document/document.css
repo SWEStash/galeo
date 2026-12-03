@@ -166,6 +166,117 @@
   outline-offset: -2px;
   background: var(--galeo-color-code-bg);
 }
+/* A rendered diff (ADR-039): one fixed-height row per source line (diff-view's DIFF_ROW_HEIGHT),
+   drawn only where in view; the document's whole width and more, as wide as the longest line. A
+   changed line has a mark and a tint, never colour alone. */
+.galeo-document.galeo-diff-document {
+  max-width: none;
+  padding: 0 0 2rem;
+  font-family: var(--galeo-font-code);
+  font-size: var(--galeo-code-size);
+}
+.galeo-diff {
+  position: relative;
+  min-width: 100%;
+  width: calc(10ch + 1.5rem + var(--galeo-diff-chars, 80) * 1ch + 2rem);
+}
+.galeo-diff:focus-visible {
+  outline: var(--galeo-focus-ring);
+  outline-offset: -1px;
+}
+.galeo-diff-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+}
+.galeo-diff-body {
+  position: relative;
+}
+.galeo-diff-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  height: 22px;
+  line-height: 22px;
+  white-space: pre;
+  tab-size: 4;
+  /* The patch's own characters: `=>` and `->` in a diffstat are not arrows. */
+  font-variant-ligatures: none;
+}
+.galeo-diff-sticky .galeo-diff-row {
+  top: 0;
+  box-shadow: 0 1px 0 var(--galeo-color-border);
+}
+.galeo-diff-number {
+  flex: none;
+  box-sizing: border-box;
+  width: 5ch;
+  padding-right: 0.5ch;
+  color: var(--galeo-color-muted);
+  text-align: right;
+  user-select: none;
+}
+.galeo-diff-mark {
+  flex: none;
+  width: 1.5rem;
+  text-align: center;
+  font-weight: 700;
+  user-select: none;
+}
+.galeo-diff-text {
+  flex: 1 0 auto;
+  padding-right: 2rem;
+}
+/* A changed row (ADR-030): the bar inside the row, which starts at the view's edge; an added or
+   removed line keeps its own tint. */
+.galeo-diff-row.galeo-changed {
+  --galeo-mark-bar: inset 3px 0 0 0 var(--galeo-color-changed);
+}
+.galeo-diff-row.galeo-diff-added {
+  background: color-mix(in srgb, var(--galeo-color-diff-added) 12%, transparent);
+}
+.galeo-diff-added .galeo-diff-mark {
+  color: var(--galeo-color-diff-added);
+}
+.galeo-diff-row.galeo-diff-removed {
+  background: color-mix(in srgb, var(--galeo-color-diff-removed) 12%, transparent);
+}
+.galeo-diff-removed .galeo-diff-mark {
+  color: var(--galeo-color-diff-removed);
+}
+.galeo-diff-hunk {
+  background: var(--galeo-color-code-bg);
+  color: var(--galeo-syntax-constant);
+}
+.galeo-diff-meta,
+.galeo-diff-note {
+  color: var(--galeo-color-muted);
+}
+.galeo-diff-note .galeo-diff-text {
+  font-style: italic;
+}
+.galeo-diff-file,
+.galeo-diff-commit {
+  background: var(--galeo-color-code-bg);
+  border-top: 1px solid var(--galeo-color-border);
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.galeo-diff-file .galeo-diff-number,
+.galeo-diff-file .galeo-diff-mark,
+.galeo-diff-commit .galeo-diff-number,
+.galeo-diff-commit .galeo-diff-mark {
+  display: none;
+}
+.galeo-diff-file .galeo-diff-text,
+.galeo-diff-commit .galeo-diff-text {
+  padding-left: 0.75rem;
+}
+.galeo-diff-commit {
+  color: var(--galeo-syntax-function);
+}
 .galeo-json-toggle {
   display: inline-block;
   width: 1.25em;

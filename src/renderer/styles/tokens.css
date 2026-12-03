@@ -35,6 +35,9 @@
   --galeo-color-log-info: #0969da;
   /* Change marks (ADR-030): the bar beside a block or line that changed since the reader last looked; 3:1. */
   --galeo-color-changed: #9a6700;
+  /* A diff's added and removed lines (ADR-039): the + and − marks, 3:1, and (12 %) the line's tint. */
+  --galeo-color-diff-added: #1a7f37;
+  --galeo-color-diff-removed: #cf222e;
   /* The wavy underline of a link to a file that doesn't exist; 3:1. */
   --galeo-color-link-missing: #d1242f;
   /* GitHub-style callouts: the border, icon and title of each type; each 4.5:1 on bg and code-bg. */
@@ -126,6 +129,8 @@
   --galeo-color-log-warn: #d29922;
   --galeo-color-log-info: #4493f8;
   --galeo-color-changed: #d29922;
+  --galeo-color-diff-added: #3fb950;
+  --galeo-color-diff-removed: #f85149;
   --galeo-color-link-missing: #f85149;
   --galeo-color-callout-note: #4493f8;
   --galeo-color-callout-tip: #3fb950;

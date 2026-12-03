@@ -1,5 +1,6 @@
 import type { CsvParse, Separator } from '../../shared/csv';
 import type { WorkerFormat } from '../../shared/formats';
+import type { DiffParse } from '../../shared/diff-index';
 import type { JsonParse } from '../../shared/json-index';
 import type { RenderRequest, WorkerReply } from './handler';
 import type { RenderResult } from './pipeline/render';
@@ -22,6 +23,8 @@ export interface RenderClient {
   table(text: string, options: { separator: Separator | 'sniff'; budgetMs?: number; live?: boolean; signal?: AbortSignal }): Promise<CsvParse>;
   /** Indexes a JSON document for the tree, on the same terms as `markdown`. */
   json(text: string, options?: { budgetMs?: number; signal?: AbortSignal }): Promise<JsonParse>;
+  /** A patch's lines, files and commits (ADR-039). */
+  diff(text: string, options?: { budgetMs?: number; signal?: AbortSignal }): Promise<DiffParse>;
   /** Stops the worker (the window is going away). */
   dispose(): void;
 }
@@ -77,7 +80,7 @@ interface Pending {
   job: Job;
   budgetMs: number;
   live: boolean;
-  resolve: (result: RenderResult | CsvParse | JsonParse) => void;
+  resolve: (result: RenderResult | CsvParse | JsonParse | DiffParse) => void;
   reject: (error: Error) => void;
 }
 
@@ -177,7 +180,7 @@ export function createRenderClient(spawn: () => WorkerPort): RenderClient {
   }
 
   /** Sends `job`, or holds it as the live render waiting its turn. `Result` is what its kind answers. */
-  function submit<Result extends RenderResult | CsvParse | JsonParse>(job: Job, budgetMs: number, live: boolean, signal?: AbortSignal): Promise<Result> {
+  function submit<Result extends RenderResult | CsvParse | JsonParse | DiffParse>(job: Job, budgetMs: number, live: boolean, signal?: AbortSignal): Promise<Result> {
     const id = ++nextId;
     return new Promise<Result>((resolveResult, rejectResult) => {
       if (signal?.aborted) return rejectResult(new RenderCancelled());
@@ -207,6 +210,9 @@ export function createRenderClient(spawn: () => WorkerPort): RenderClient {
     },
     json(text, { budgetMs = RENDER_BUDGET_MS, signal } = {}) {
       return submit({ type: 'render', kind: 'json', text }, budgetMs, false, signal);
+    },
+    diff(text, { budgetMs = RENDER_BUDGET_MS, signal } = {}) {
+      return submit({ type: 'render', kind: 'diff', text }, budgetMs, false, signal);
     },
     dispose() {
       clearTimeout(timer);

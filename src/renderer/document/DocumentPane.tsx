@@ -29,6 +29,8 @@ import { ZoomViewer } from './ZoomViewer';
 import { pauseOrMax } from './pause-or-max';
 import { settleFocus } from './settle-focus';
 import { useCsvTable } from './useCsvTable';
+import { diffOutline } from './diff-model';
+import { useDiff } from './useDiff';
 import { useJsonTree } from './useJsonTree';
 import { useRenderedHtml } from './useRenderedHtml';
 import { afterToggleSource, afterToggleSplit, shownView, viewForEditing, type SingleView, type ViewToggle } from './view-modes';
@@ -212,6 +214,7 @@ export function DocumentPane({
   const article = format !== null;
   const reader = shape?.reader === true;
   const json = shape?.tree === true;
+  const patch = shape?.diff === true;
   const asTable = shape?.asTable === true;
   const tabular = shape?.table === true;
   const separatorChoice = tableOptions.separator ?? tableDefaults.separator;
@@ -243,28 +246,34 @@ export function DocumentPane({
     live: previewText !== null,
   });
   const tableFailed = csvTable.status === 'too-large' || csvTable.status === 'failed';
+  // A patch's diff: read by the worker, drawn by the page (ADR-039). With no file in it, it is source.
+  const patchDiff = useDiff(client, patch && ready ? (previewText ?? ready.text) : null, wantedView !== 'source');
+  const diffFailed = patchDiff.status === 'none' || patchDiff.status === 'too-large' || patchDiff.status === 'failed';
+  const diffModel = patchDiff.status === 'ready' || patchDiff.status === 'pending' ? patchDiff.model : null;
   const shownTable = csvTable.status === 'ready' || csvTable.status === 'pending' || csvTable.status === 'paused' ? csvTable : null;
   // A document that failed to render shows its source instead.
-  const layout = wantedView !== 'source' && (render.status === 'failed' || treeFailed || tableFailed) ? 'source' : wantedView;
+  const layout = wantedView !== 'source' && (render.status === 'failed' || treeFailed || tableFailed || diffFailed) ? 'source' : wantedView;
   // What Ctrl+\ goes back to from split.
   const lastSingle = useRef<SingleView>('rendered');
   if (layout !== 'split') lastSingle.current = layout;
   const waiting =
     wantedView === 'rendered' &&
-    ((render.status === 'pending' && render.html === null) || (jsonTree.status === 'pending' && treeModel === null) || (csvTable.status === 'pending' && csvTable.table === null));
+    ((render.status === 'pending' && render.html === null) || (jsonTree.status === 'pending' && treeModel === null) || (patchDiff.status === 'pending' && diffModel === null) || (csvTable.status === 'pending' && csvTable.table === null));
   const loading = useDelayed(waiting, LOADING_DELAY_MS);
   const cancellable = useDelayed(waiting, CANCEL_AFTER_MS);
   const cancelRender = () => {
     render.cancel();
     jsonTree.cancel();
+    patchDiff.cancel();
     csvTable.cancel();
   };
   const rendered = useMemo<RenderedContent | null>(() => {
     if (ready && tabular) return shownTable?.table ? { table: shownTable.table, source: shownTable.text, label: fileName(ready.path), header } : null;
     if (ready && reader) return { text: ready.text };
     if (ready && json) return treeModel ? { tree: treeModel, label: fileName(ready.path) } : null;
+    if (ready && patch) return diffModel ? { diff: diffModel, label: fileName(ready.path) } : null;
     return render.html === null ? null : { html: render.html };
-  }, [ready, reader, json, treeModel, tabular, shownTable?.table, shownTable?.text, header, render.html]);
+  }, [ready, reader, json, treeModel, patch, diffModel, tabular, shownTable?.table, shownTable?.text, header, render.html]);
   const endFollow = useCallback(() => setFollow(false), []);
   const showRendered = useCallback(() => {
     setRenderAnyway(true);
@@ -518,14 +527,17 @@ export function DocumentPane({
     setFocusOutline(false);
     documentHandle.current?.focus();
   }, [setOutlineOpen]);
+  // A diff's outline: its commits and files, from the rows (ADR-039).
+  const diffEntries = useMemo(() => (diffModel ? diffOutline(diffModel) : null), [diffModel]);
+  const outlineEntries = diffEntries ?? (sourceOutlined ? sourceEntries : render.outline);
   const goToHeading = useCallback(
     (id: string) => {
-      const line = sourceOutlined ? sourceEntries.find((entry) => entry.id === id)?.line : undefined;
+      const line = diffEntries ? diffEntries.find((entry) => entry.id === id)?.line : sourceOutlined ? sourceEntries.find((entry) => entry.id === id)?.line : undefined;
       if (line !== undefined) documentHandle.current?.scrollToLine(line);
       else documentHandle.current?.scrollToAnchor(id);
       setHeading(id);
     },
-    [sourceOutlined, sourceEntries],
+    [sourceOutlined, sourceEntries, diffEntries],
   );
 
   // In a text field (the find bar), End and Alt+arrows edit the text; they don't move the document.
@@ -852,10 +864,12 @@ export function DocumentPane({
         renderAnyway={renderAnyway}
         tabular={tabular}
         json={json}
+        patch={patch}
         disk={disk}
         diskActions={diskActions}
         render={render}
         jsonTree={jsonTree}
+        diff={patchDiff}
         csvTable={csvTable}
         shownTable={shownTable?.table ?? null}
         onShowRendered={showRendered}
@@ -920,7 +934,7 @@ export function DocumentPane({
           onExpandImage={expandImage}
         />
         {showsOutline && (
-          <OutlinePanel entries={sourceOutlined ? sourceEntries : render.outline} empty={sourceOutlined ? 'No keys' : 'No headings'} current={heading} onChoose={goToHeading} onClose={closeOutline} autoFocus={focusOutline} />
+          <OutlinePanel entries={outlineEntries} empty={diffEntries ? 'No files' : sourceOutlined ? 'No keys' : 'No headings'} current={heading} onChoose={goToHeading} onClose={closeOutline} autoFocus={focusOutline} />
         )}
       </div>
       {viewer && <ZoomViewer content={viewer.content} name={viewer.name} onClose={closeViewer} onSave={(format, data) => saveDiagram(format, data, viewer.name)} />}

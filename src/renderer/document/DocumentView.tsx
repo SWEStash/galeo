@@ -9,11 +9,13 @@ import type { Printable } from './print';
 import type { ViewMode } from '../../shared/formats';
 import { ID_PREFIX } from '../../shared/markdown/ids';
 import type { CsvTable } from '../../shared/csv';
+import type { DiffModel } from './diff-model';
 import type { TreeModel } from './json-tree-model';
 import type { JsonTreeView } from './json-tree-view';
 import type { ScrollAnchor } from '../../shared/tabs';
 import { markDocumentPaint } from '../perf';
 import type { OutlineEntry } from '../worker/pipeline/render';
+import { diffOutline } from './diff-model';
 import { anchorAt, blockAtOrBefore, currentHeading, firstVisibleLine, keptTopFor, landingMark, landingOffset, scrollTopFor, type PlacedBlock } from './anchor';
 import { attachDiagrams, type Diagrams } from './diagrams';
 import { loadSourceView, mountDocumentHost, placesFractions, sourceViewLoaded, type ColorScheme, type DocumentHost } from './host';
@@ -27,8 +29,8 @@ import type { DiagramExpand, FindRequest } from './requests';
 import { blockElements, measureBlocks, onFrameScroll } from './blocks';
 import { contentWeight } from './content-weight';
 
-/** What the rendered view shows: worker HTML (Markdown), reader text (`.txt`), or a JSON tree or a CSV table (of `source`) named `label`. */
-export type RenderedContent = { html: string } | { text: string } | { tree: TreeModel; label: string } | { table: CsvTable; source: string; label: string; header: boolean };
+/** What the rendered view shows: worker HTML (Markdown), reader text (`.txt`), or a JSON tree, a CSV table (of `source`) or a diff named `label`. */
+export type RenderedContent = { html: string } | { text: string } | { tree: TreeModel; label: string } | { table: CsvTable; source: string; label: string; header: boolean } | { diff: DiffModel; label: string };
 
 /** How long main's request for the menu may follow a right-click in the spell-checked editor (#52). */
 const SPELLING_CLICK_MS = 2000;
@@ -148,7 +150,7 @@ export interface DocumentHandle extends Finder {
    * for a moment (#75); false if there's no such place.
    */
   landOnAnchor(anchor: string): boolean;
-  /** Scrolls the source view to a line. */
+  /** Scrolls the source view to a line; a diff's rows while they show (its outline, ADR-039). */
   scrollToLine(line: number): void;
   /** The source view's text with the reader's edits, or null before it exists. */
   sourceText(): string | null;
@@ -266,6 +268,9 @@ export function DocumentView({
   /** The finder for the view showing. */
   const active = (): Finder => {
     const sourceView = host().source;
+    // A diff's rows are its lines: it finds in them itself (ADR-039).
+    const diff = host().diff;
+    if (diff && view === 'rendered') return diff.finder;
     // A tree or a table draws only the rows in view: the source holds all its text.
     if ((view === 'source' || (view === 'split' && (replacing || turnedTo.current === 'source' || host().placed))) && sourceView) {
       return { find: sourceView.find, step: sourceView.findStep, clear: sourceView.clearFind };
@@ -307,6 +312,7 @@ export function DocumentView({
       step: (direction) => active().step(direction),
       clear: () => {
         inRendered().clear();
+        host().diff?.finder.clear();
         host().source?.clearFind();
       },
       // In edit mode the caret goes back into the editor; otherwise the document takes focus.
@@ -335,7 +341,11 @@ export function DocumentView({
         return { text: range.toString(), line: block ? Number(block.dataset['srcLine']) : undefined };
       },
       replaceSource: (text) => host().source?.setText(text),
-      scrollToLine: (line) => host().source?.scrollToLine(line),
+      scrollToLine: (line) => {
+        const diff = host().diff;
+        if (diff && showsRendered(view)) diff.scrollToLine(line);
+        else host().source?.scrollToLine(line);
+      },
       recountFind: () => {
         const sourceView = host().source;
         return sourceView && active().find === sourceView.find ? sourceView.findRecount() : null;
@@ -354,10 +364,14 @@ export function DocumentView({
       stepChange: (direction) => {
         const marks = changeMarks.current;
         const inSource = view === 'source';
-        const count = inSource ? marks.lines.length : marks.blocks.length;
+        const diff = inSource ? null : host().diff;
+        const count = inSource ? marks.lines.length : diff ? marks.rows.length : marks.blocks.length;
         if (count === 0) return null;
         marks.at = marks.at < 0 && direction < 0 ? count - 1 : (marks.at + direction + count) % count;
-        if (inSource) {
+        if (diff) {
+          diff.scrollToLine(marks.rows[marks.at]!);
+          diff.focus();
+        } else if (inSource) {
           const line = marks.lines[marks.at]!;
           host().source?.scrollToLine(line);
           host().source?.select(line, 1);
@@ -451,7 +465,7 @@ export function DocumentView({
     // New content for the same file (it changed on disk) keeps the reader where they were,
     // anchored to the block at the top of the view, before anything paints (UX F7).
     // A tree or a table keeps its place itself.
-    const before = hasContent.current && showsRendered(view) && !waking && !('tree' in rendered) && !('table' in rendered) && !documentHost.placed ? placedBlocks(documentHost, element) : null;
+    const before = hasContent.current && showsRendered(view) && !waking && !('tree' in rendered) && !('table' in rendered) && !('diff' in rendered) && !documentHost.placed ? placedBlocks(documentHost, element) : null;
     const top = element.scrollTop;
     diagrams.current?.dispose();
     diagrams.current = null;
@@ -466,6 +480,7 @@ export function DocumentView({
       });
     } else if ('tree' in rendered) documentHost.setTree(rendered.tree, rendered.label);
     else if ('table' in rendered) documentHost.setTable(rendered.source, rendered.table, rendered.label, { header: rendered.header });
+    else if ('diff' in rendered) documentHost.setDiff(rendered.diff, rendered.label);
     else documentHost.setReaderText(rendered.text);
     if (before) {
       element.scrollTop = keptTopFor(before, top, placedBlocks(documentHost, element), { height: element.scrollHeight, viewport: element.clientHeight });
@@ -688,7 +703,7 @@ export function DocumentView({
   }, []);
 
   // Change marks (ADR-030): on the rendered blocks after each render, and on the source's lines.
-  const changeMarks = useRef<{ blocks: HTMLElement[]; lines: number[]; mostChanged: boolean; at: number }>({ blocks: [], lines: [], mostChanged: false, at: -1 });
+  const changeMarks = useRef<{ blocks: HTMLElement[]; lines: number[]; rows: number[]; mostChanged: boolean; at: number }>({ blocks: [], lines: [], rows: [], mostChanged: false, at: -1 });
   const changeMarksListener = useLatest(onChangeMarks);
   useLayoutEffect(() => {
     const marks = changeMarks.current;
@@ -703,8 +718,10 @@ export function DocumentView({
       marks.mostChanged = false;
     }
     marks.lines = host().source?.markChanges(changes) ?? [];
+    // A diff's rows are its lines: marked as the source's are (ADR-039).
+    marks.rows = rendered && 'diff' in rendered ? (host().diff?.markChanges(changes) ?? []) : [];
     marks.at = -1;
-    const count = view === 'source' ? marks.lines.length : marks.blocks.length;
+    const count = view === 'source' ? marks.lines.length : marks.rows.length || marks.blocks.length;
     changeMarksListener.current?.({ count, mostChanged: marks.mostChanged });
   }, [rendered, changes, view, sourceReady]);
   useEffect(() => {
@@ -775,7 +792,13 @@ export function DocumentView({
     if (!onHeading || !showsRendered(view) || !rendered) return;
     const element = host().renderedScroller;
     const article = host().article;
+    // A diff's entries are its commits and files: the last one at or above the top line (ADR-039).
+    const diffEntries = 'diff' in rendered ? diffOutline(rendered.diff) : null;
     const update = () => {
+      if (diffEntries) {
+        const top = host().diff?.topLine() ?? 1;
+        return onHeading((diffEntries.findLast((entry) => entry.line <= top) ?? diffEntries[0])?.id ?? null);
+      }
       const headings = [...article.querySelectorAll<HTMLElement>('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')].map((heading) => ({
         id: heading.id,
         top: heading.getBoundingClientRect().top,

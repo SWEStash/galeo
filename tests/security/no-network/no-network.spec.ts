@@ -200,6 +200,21 @@ test('a JSON tree and a CSV table of hostile values show them as text and open n
   expect(connects).toEqual([]);
 });
 
+test('a rendered patch of hostile paths, headers and lines shows them as text and opens no connection (ADR-039, SR-02, SR-07)', async () => {
+  const patch = path.resolve(import.meta.dirname, '../../fixtures/payloads/data.payloads.patch');
+  const connects = await connectsWhile(['--', patch], {}, async (_app, page) => {
+    const shown = page.locator('[data-testid="tab-panel"][data-active="true"] [data-testid="document"]');
+    await expect(shown.locator('.galeo-diff-commit')).toHaveText(/^<script>fetch\('https:\/\/example\.com\/subject'\)<\/script> {3}<img src=/);
+    await expect(shown.locator('.galeo-diff-file').first()).toHaveText('<svg onload=alert(1)>.md   +1 −1');
+    await expect(shown.locator('.galeo-diff-added')).toHaveText(/<style>@import url/);
+    await expect(shown.locator('.galeo-diff-file').nth(1)).toHaveText('__proto__ → constructor   renamed   +0 −0');
+    const loading = await shown.evaluate((host) => host.shadowRoot!.querySelectorAll('a, img, script, iframe, svg, style:not([data-galeo]), link, object, embed').length);
+    expect(loading, 'every value is text, never an element').toBe(0);
+    await page.waitForTimeout(2_000);
+  });
+  expect(connects).toEqual([]);
+});
+
 test('listing the installed fonts for the font pickers (fc-list, followed by strace) opens no connection (SR-07)', async () => {
   const basic = path.resolve(import.meta.dirname, '../../fixtures/docs/basic.md');
   const connects = await connectsWhile(['--', basic], {}, async (_app, page) => {

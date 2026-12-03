@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseView, detectFormat, isKnownType, JSON_TREE_MAX_BYTES, MARKDOWN_RENDER_MAX_BYTES, TABLE_MAX_BYTES, TEXT_READER_MAX_BYTES } from './registry';
+import { chooseView, detectFormat, DIFF_RENDER_MAX_BYTES, isKnownType, JSON_TREE_MAX_BYTES, MARKDOWN_RENDER_MAX_BYTES, TABLE_MAX_BYTES, TEXT_READER_MAX_BYTES } from './registry';
 
 describe('detectFormat', () => {
   it.each([
@@ -22,6 +22,9 @@ describe('detectFormat', () => {
     ['/d/Cargo.toml', 'toml'],
     ['/d/export.csv', 'csv'],
     ['/d/export.tsv', 'tsv'],
+    ['/d/fix.diff', 'diff'],
+    ['/d/0001-Fix-it.patch', 'diff'],
+    ['/d/FIX.PATCH', 'diff'],
     ['/d/main.rs', 'code'],
     ['/d/app.ts', 'code'],
     ['/d/view.tsx', 'code'],
@@ -75,6 +78,12 @@ describe('chooseView', () => {
     expect(chooseView(format, { size: TABLE_MAX_BYTES })).toEqual({ view: 'rendered', banner: null });
     expect(chooseView(format, { size: TABLE_MAX_BYTES + 1 })).toEqual({ view: 'source', banner: 'too-large' });
     expect(chooseView(format, { size: TABLE_MAX_BYTES + 1, renderAnyway: true })).toEqual({ view: 'rendered', banner: null });
+  });
+
+  it('opens a diff rendered up to 20 MB, and as source with the too-large banner past it (ADR-039)', () => {
+    expect(DIFF_RENDER_MAX_BYTES).toBe(20 * 1024 * 1024);
+    expect(chooseView('diff', { size: DIFF_RENDER_MAX_BYTES })).toEqual({ view: 'rendered', banner: null });
+    expect(chooseView('diff', { size: DIFF_RENDER_MAX_BYTES + 1 })).toEqual({ view: 'source', banner: 'too-large' });
   });
 
   it.each(['log', 'plain', 'jsonl', 'yaml', 'toml', 'code'] as const)('opens %s in the source view', (format) => {

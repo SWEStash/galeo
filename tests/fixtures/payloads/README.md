@@ -12,3 +12,6 @@ unprefixed id.
 `data.payloads.json` and `data.payloads.csv` are opened whole as a JSON tree and a CSV table
 (ADR-018): every value, URLs and markup included, must show as text, with no link, image, script or
 frame element, and opening them must make no connection.
+
+`data.payloads.patch` is opened as a rendered diff (ADR-039): its paths, commit headers, message and
+lines must show as text in the same way, and opening it must make no connection.

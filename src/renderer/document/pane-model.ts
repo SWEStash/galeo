@@ -11,6 +11,8 @@ interface FormatView {
   reader: boolean;
   tree: boolean;
   table: boolean;
+  /** A rendered diff (ADR-039). */
+  diff: boolean;
   /** Shown as a table because the reader asked. */
   asTable: boolean;
   renderable: boolean;
@@ -21,7 +23,7 @@ interface FormatView {
 
 /**
  * What a format's tab can show (ADR-018): Markdown and MDX render in the worker, `.txt` as reader
- * text, JSON as a tree, CSV/TSV as a table; the rest is source only. A text file the reader asked to
+ * text, JSON as a tree, CSV/TSV as a table, a patch as a diff; the rest is source only. A text file the reader asked to
  * see as a table shows one, unless its format has a rendered view of its own (ADR-021).
  */
 export function formatView(format: FormatId, asTableAsked: boolean): FormatView {
@@ -33,6 +35,7 @@ export function formatView(format: FormatId, asTableAsked: boolean): FormatView 
     reader: views.reader,
     tree: host === 'tree',
     table: host === 'table' || asTable,
+    diff: host === 'diff',
     asTable,
     renderable: views.rendered !== 'none' || asTable,
     splittable: views.split || asTable,

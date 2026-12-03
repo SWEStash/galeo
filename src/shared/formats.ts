@@ -1,5 +1,5 @@
 /** Document formats (ADR-003, ADR-018). `plain` is any other text file: source view only. */
-export type FormatId = 'markdown' | 'mdx' | 'text' | 'log' | 'json' | 'jsonl' | 'yaml' | 'toml' | 'csv' | 'tsv' | 'code' | 'plain';
+export type FormatId = 'markdown' | 'mdx' | 'text' | 'log' | 'json' | 'jsonl' | 'yaml' | 'toml' | 'csv' | 'tsv' | 'diff' | 'code' | 'plain';
 
 /** What a format's tab can show and do: the shared part of its descriptor (ADR-018). */
 interface FormatViews {
@@ -27,6 +27,8 @@ export const FORMAT_VIEWS: Readonly<Record<FormatId, FormatViews>> = {
   toml: { ...SOURCE_ONLY, outline: true },
   csv: { ...SOURCE_ONLY, rendered: 'host', split: true },
   tsv: { ...SOURCE_ONLY, rendered: 'host', split: true },
+  // A patch is read, rarely written: no split (ADR-039).
+  diff: { ...SOURCE_ONLY, rendered: 'host', outline: true },
   code: SOURCE_ONLY,
   plain: SOURCE_ONLY,
 };
@@ -44,7 +46,6 @@ export const CODE_LANGUAGES: Readonly<Record<string, string | null>> = {
   '.kt': 'Kotlin', '.kts': 'Kotlin', '.swift': 'Swift', '.rb': 'Ruby', '.php': 'PHP', '.lua': 'Lua', '.pl': 'Perl',
   '.r': 'R', '.sql': 'SQL', '.css': 'CSS', '.scss': 'SCSS', '.less': 'LESS', '.html': 'HTML', '.htm': 'HTML',
   '.xml': 'XML', '.svg': 'XML', '.vue': 'Vue', '.svelte': null, '.ini': 'Properties files', '.conf': null,
-  '.diff': 'diff', '.patch': 'diff',
   dockerfile: 'Dockerfile', containerfile: 'Dockerfile', makefile: null, gnumakefile: null, justfile: null,
 };
 

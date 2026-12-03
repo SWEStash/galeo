@@ -60,6 +60,8 @@ Defined on `:root`; the dark values apply when the root element has `data-scheme
 | `--galeo-color-callout-caution` | `#d1242f` / `#f85149` | Caution callouts (`> [!CAUTION]`): border, icon and title |
 | `--galeo-color-link-missing` | `#d1242f` / `#f85149` | The wavy underline of a link to a file that doesn't exist |
 | `--galeo-color-changed` | `#9a6700` / `#d29922` | Change marks: the bar and line beside what changed since the reader last looked, and (8 %) its tint |
+| `--galeo-color-diff-added` | `#1a7f37` / `#3fb950` | A rendered diff's added lines: the `+` mark, and (12 %) the line's tint |
+| `--galeo-color-diff-removed` | `#cf222e` / `#f85149` | A rendered diff's removed lines: the `−` mark, and (12 %) the line's tint |
 | `--galeo-syntax-keyword` | `#cf222e` / `#ff7b72` | Source highlighting: keywords |
 | `--galeo-syntax-string` | `#0a3069` / `#a5d6ff` | Strings, also in the JSON tree |
 | `--galeo-syntax-constant` | `#0550ae` / `#79c0ff` | Numbers, booleans, null, property names (JSON keys), also in the JSON tree; the keys of `key=value` pairs and JSON lines in logs |
@@ -83,6 +85,7 @@ The fonts ship with the app (no web fonts), each with a system fallback.
 | `.galeo-callout` | A GitHub-style callout: the `blockquote`, with `.galeo-callout-note`, `-tip`, `-important`, `-warning` or `-caution`; its first child is the `.galeo-callout-title` paragraph |
 | `.galeo-remote-image` | Placeholder for a blocked remote image (`data-host`, `data-url`) |
 | `.galeo-text-reader` | The `.txt` reader view (paragraphs keep their line breaks) |
+| `.galeo-diff` | A rendered diff (ADR-039): `.galeo-diff-row` per line, with `.galeo-diff-added`, `-removed`, `-context`, `-hunk`, `-file`, `-commit`, `-message`, `-meta`, `-note` or `-other`; its cells `.galeo-diff-number`, `.galeo-diff-mark` and `.galeo-diff-text` |
 | `.galeo-image` | A document image that opens in the viewer (larger than an icon), with its `.galeo-image-expand` button |
 | `.galeo-diagram` | A Mermaid diagram's block (`data-state`: `pending`, `rendered`, `error`); the SVG is in a shadow root of its own |
 

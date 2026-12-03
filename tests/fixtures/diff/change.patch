@@ -1,0 +1,63 @@
+From cee2d58f0b38119474d00a833bc6d8b3fb540b37 Mon Sep 17 00:00:00 2001
+From: Tester <t@example.com>
+Date: Thu, 3 Dec 2026 14:03:13 -0300
+Subject: [PATCH] Change several files
+
+A body line.
+---
+ a.txt                      |   3 ++-
+ added.md                   |   1 +
+ deleted.txt                |   1 -
+ img.bin                    | Bin 2 -> 3 bytes
+ old-name.md => new-name.md |   0
+ 5 files changed, 3 insertions(+), 2 deletions(-)
+ create mode 100644 added.md
+ delete mode 100644 deleted.txt
+ rename old-name.md => new-name.md (100%)
+
+diff --git a/a.txt b/a.txt
+index b00a0f1..f94270c 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1,8 +1,9 @@
+ one
+-two
++TWO
+ three
+ four
+ five
+ six
+ seven
+ eight
++nine
+\ No newline at end of file
+diff --git a/added.md b/added.md
+new file mode 100644
+index 0000000..92d5444
+--- /dev/null
++++ b/added.md
+@@ -0,0 +1 @@
++fresh
+diff --git a/deleted.txt b/deleted.txt
+deleted file mode 100644
+index 286c5f5..0000000
+--- a/deleted.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-gone
+diff --git a/img.bin b/img.bin
+index bdc955b7b2e610ad5a72302b139a2e6cb325519a..350ed01038bfaa2fda2722ada23a75bdd971bd68 100644
+GIT binary patch
+literal 3
+KcmZQzVg>*J3IGNG
+
+literal 2
+JcmZQz1ONa700IC2
+
+diff --git a/old-name.md b/new-name.md
+similarity index 100%
+rename from old-name.md
+rename to new-name.md
+-- 
+2.53.0
+
