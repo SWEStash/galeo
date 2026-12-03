@@ -6,9 +6,11 @@ import type { TabRegistry } from '../tabs/registry';
  * one the window already shows, which is shown instead of duplicated; the first file ends up shown.
  * They go after the shown tab, or after `after` (null: before every tab, as a drop there asks).
  * `chosen`: the reader handed these files to main directly, so each can be edited without asking (ADR-015).
+ * Returns each file's tab, in the order given.
  */
-export function openFiles(tabs: TabRegistry, window: number, files: readonly string[], after?: string | null, { chosen = false } = {}): void {
+export function openFiles(tabs: TabRegistry, window: number, files: readonly string[], after?: string | null, { chosen = false } = {}): string[] {
   let first: string | undefined;
+  const ids: string[] = [];
   // Where the next new tab goes: after the last one opened here, else where asked (null: first).
   let previous: string | null | undefined = after;
   for (const file of files) {
@@ -17,8 +19,10 @@ export function openFiles(tabs: TabRegistry, window: number, files: readonly str
     if (!existing) previous = tab.id;
     if (chosen) tabs.markChosen(tab.id, window);
     first ??= tab.id;
+    ids.push(tab.id);
   }
   if (first !== undefined) tabs.activate(first, window);
+  return ids;
 }
 
 /**

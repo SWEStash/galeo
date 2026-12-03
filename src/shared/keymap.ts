@@ -15,6 +15,8 @@ const BASE = {
   findReplace: ['CmdOrCtrl+H'],
   /** Find in all tabs (ADR-024). */
   findAll: ['CmdOrCtrl+Shift+F'],
+  /** Control+G on macOS too, where Cmd+G is find next elsewhere (#88). */
+  goToLine: ['Ctrl+G'],
   toggleSource: ['CmdOrCtrl+U'],
   /** Source and rendered side by side (ADR-014). */
   toggleSplit: ['CmdOrCtrl+\\'],

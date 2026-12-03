@@ -4,7 +4,7 @@ import type { DocumentContent, DocumentRecord, TextEncoding } from '../../shared
 import type { FormatId, ViewMode } from '../../shared/formats';
 import { widthStep } from '../document/width';
 import { zoomStep } from '../document/zoom';
-import type { ReaderWidth, ScrollAnchor, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
+import type { Place, ReaderWidth, ScrollAnchor, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
 import { ignoreFailure } from './closed-tab';
 import { clamp } from '../../shared/math';
 import type { VimMode } from '../edit/vim-keys';
@@ -90,6 +90,7 @@ type TabsApi = Pick<
   | 'onChanged'
   | 'onDemote'
   | 'onStale'
+  | 'onGoTo'
   | 'dragStart'
   | 'dragEnd'
   | 'adopt'
@@ -124,6 +125,10 @@ export interface TabStore {
   positionOf(id: string): ScrollAnchor | null;
   /** Where the link that opened the tab pointed, while it has no place of its own yet. */
   anchorOf(id: string): string | null;
+  /** Where main asked the tab to go (`path:42`, `path#heading`; #88), until its document takes it; a new token each time. */
+  placeOf(id: string): { place: Place; token: number } | null;
+  /** The tab's document went to its place. */
+  placeTaken(id: string, token: number): void;
   /** How the tab's document is shown: the reader's chosen view and follow state (the session keeps it). */
   viewStateOf(id: string): TabViewState;
   setViewState(id: string, state: TabViewState): void;
@@ -170,6 +175,8 @@ export function createTabStore(api: TabsApi): TabStore {
   const reloadTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const positions = new Map<string, ScrollAnchor>();
   const anchors = new Map<string, string>();
+  const places = new Map<string, { place: Place; token: number }>();
+  let placeTokens = 0;
   const viewStates = new Map<string, TabViewState>();
   let unsubscribe: (() => void)[] = [];
   /** A tab to activate as soon as a snapshot has it (a reopened one, before main's snapshot). */
@@ -198,6 +205,7 @@ export function createTabStore(api: TabsApi): TabStore {
     view = { ...merged, rendered, reloaded, updated, reads: own(merged.reads), statuses: own(merged.statuses), zooms: own(merged.zooms), widths: own(merged.widths) };
     for (const id of positions.keys()) if (!ids.has(id)) positions.delete(id);
     for (const id of anchors.keys()) if (!ids.has(id)) anchors.delete(id);
+    for (const id of places.keys()) if (!ids.has(id)) places.delete(id);
     for (const id of viewStates.keys()) if (!ids.has(id)) viewStates.delete(id);
     for (const listener of listeners) listener();
   };
@@ -241,6 +249,12 @@ export function createTabStore(api: TabsApi): TabStore {
   const stale = (id: string) => {
     if (id !== view.active && view.tabs.some((tab) => tab.id === id) && !view.updated.has(id)) set({ updated: new Set(view.updated).add(id) });
     reread(id);
+  };
+
+  /** Main asks a tab to go to a place: its document takes it when it shows (it may not yet exist here). */
+  const goTo = ({ id, place }: { id: string; place: Place }) => {
+    places.set(id, { place, token: ++placeTokens });
+    for (const listener of listeners) listener();
   };
 
   const apply = (snapshot: TabSnapshot) => {
@@ -289,7 +303,7 @@ export function createTabStore(api: TabsApi): TabStore {
     },
     getSnapshot: () => view,
     async start() {
-      unsubscribe = [api.onChanged(apply), api.onDemote(demote), api.onStale(stale), api.onDragging((dragging) => set({ dragging }))];
+      unsubscribe = [api.onChanged(apply), api.onDemote(demote), api.onStale(stale), api.onGoTo(goTo), api.onDragging((dragging) => set({ dragging }))];
       apply(await api.snapshot());
     },
     stop() {
@@ -339,6 +353,10 @@ export function createTabStore(api: TabsApi): TabStore {
     },
     positionOf: (id) => positions.get(id) ?? null,
     anchorOf: (id) => (positions.has(id) ? null : (anchors.get(id) ?? null)),
+    placeOf: (id) => places.get(id) ?? null,
+    placeTaken(id, token) {
+      if (places.get(id)?.token === token) places.delete(id);
+    },
     viewStateOf: (id) => viewStates.get(id) ?? {},
     setViewState(id, state) {
       if (JSON.stringify(viewStates.get(id) ?? {}) === JSON.stringify(state)) return;

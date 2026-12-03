@@ -96,6 +96,8 @@ export interface DocumentViewProps {
   pendingFind?: FindRequest | null;
   /** Where `pendingFind` landed. */
   onPendingFind?: ((result: FindResult) => void) | undefined;
+  /** A line to go to once the view showing has it (`path:42`, Ctrl+G; #88); a new token goes again. */
+  pendingLine?: { line: number; column?: number | undefined; token: number } | null;
   /** Main's list of the document's links to files that don't exist, asked after each render, to mark. */
   onMissingLinks?: (() => Promise<string[]>) | undefined;
   /** Reading: the reader ticked the task box of the item on this source line; main does it (ADR-031). */
@@ -152,6 +154,11 @@ export interface DocumentHandle extends Finder {
   landOnAnchor(anchor: string): boolean;
   /** Scrolls the source view to a line; a diff's rows while they show (its outline, ADR-039). */
   scrollToLine(line: number): void;
+  /**
+   * Goes to 1-based `line` in the view showing (#88): the source puts the caret there (at `column`),
+   * centred; a rendered view puts the block holding it at the top; split does both.
+   */
+  goToLine(line: number, column?: number): void;
   /** The source view's text with the reader's edits, or null before it exists. */
   sourceText(): string | null;
   /**
@@ -238,6 +245,7 @@ export function DocumentView({
   onNarrow,
   pendingFind = null,
   onPendingFind,
+  pendingLine = null,
   changes = null,
   onChangeMarks,
   onToggleTask,
@@ -301,6 +309,12 @@ export function DocumentView({
     landed.current = { target, timer: setTimeout(fade, LANDED_MS) };
   };
 
+  const goToLine = (line: number, column = 1) => {
+    const documentHost = host();
+    if (showsSource(view)) documentHost.source?.select(line, column);
+    if (showsRendered(view)) scrollRenderedTo(documentHost, line);
+  };
+
   useImperativeHandle(ref, () => {
     const handle: DocumentHandle = {
       takeSpellingClick: () => {
@@ -341,6 +355,7 @@ export function DocumentView({
         return { text: range.toString(), line: block ? Number(block.dataset['srcLine']) : undefined };
       },
       replaceSource: (text) => host().source?.setText(text),
+      goToLine,
       scrollToLine: (line) => {
         const diff = host().diff;
         if (diff && showsRendered(view)) diff.scrollToLine(line);
@@ -857,6 +872,14 @@ export function DocumentView({
     foundFor.current = pendingFind.token;
     onPendingFind?.(active().find(pendingFind.query, { caseSensitive: pendingFind.caseSensitive, line: pendingFind.line }));
   }, [pendingFind, view, sourceReady, rendered]);
+
+  const wentTo = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pendingLine || wentTo.current === pendingLine.token) return;
+    if (showsSource(view) ? !(sourceReady && host().source) : !rendered) return;
+    wentTo.current = pendingLine.token;
+    goToLine(pendingLine.line, pendingLine.column);
+  }, [pendingLine, view, sourceReady, rendered]);
 
   useLayoutEffect(() => {
     host().setScheme(scheme);

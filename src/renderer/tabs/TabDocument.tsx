@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChosenEncoding, FollowResult, HistoryResult, Recovered } from '../../shared/contracts';
 import type { ImageResult, RefusalReason, SaveResult, TaskToggleResult } from '../../shared/documents';
 import { fileName } from '../../shared/paths';
@@ -111,6 +111,17 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
   }, [document, id, store]);
 
   const navigation = document?.navigation ?? 0;
+  // Where main asked this tab to go (`galeo plan.md:42`, `plan.md#heading`; #88): a heading lands as a
+  // link's does, a line goes to that line in the view showing.
+  const place = useSyncExternalStore(store.subscribe, () => store.placeOf(id));
+  const [pendingLine, setPendingLine] = useState<{ line: number; column?: number; token: number; navigation: number } | null>(null);
+  useEffect(() => {
+    if (!place) return;
+    if ('anchor' in place.place) setPendingAnchor({ anchor: place.place.anchor, token: place.token, navigation });
+    else setPendingLine({ ...place.place, token: place.token, navigation });
+    store.placeTaken(id, place.token);
+  }, [place, id, store, navigation]);
+
   const moved = useCallback(
     (result: FollowResult | HistoryResult) => {
       if (result.kind === 'navigated') {
@@ -241,6 +252,7 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
       active={active}
       pendingAnchor={pendingAnchor?.navigation === document.navigation ? pendingAnchor : null}
       onAnchorShown={() => setPendingAnchor(null)}
+      pendingLine={pendingLine?.navigation === document.navigation ? pendingLine : null}
       findRequest={findRequest}
       onFindShown={onFindShown}
       onLink={followLink}

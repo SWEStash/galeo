@@ -144,6 +144,7 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
         events.stale = listener;
         return () => {};
       }),
+      onGoTo: vi.fn(() => () => {}),
     },
     recent: {
       list: vi.fn().mockResolvedValue([]),

@@ -38,6 +38,7 @@ import type { EditRequest, FindRequest } from './requests';
 import { countLines, DISK_UNSAVED, formatView, notSaved } from './pane-model';
 import { useChangeMarks } from './useChangeMarks';
 import { useFind } from './useFind';
+import { GoToLineBar } from './GoToLineBar';
 import { useZoomViewer } from './useZoomViewer';
 import { DocumentBanners } from './DocumentBanners';
 
@@ -59,6 +60,8 @@ export interface DocumentPaneProps {
   active: boolean;
   /** An anchor to scroll to once the document is shown; `onAnchorShown` confirms it. */
   pendingAnchor: { anchor: string; token: number } | null;
+  /** A line to go to in the view showing (#88); a new token goes again. */
+  pendingLine?: { line: number; column?: number; token: number } | null;
   /** A match chosen in find in all tabs, to open the find bar on; a new token opens it again. */
   findRequest?: FindRequest | null | undefined;
   /** `findRequest` was taken. */
@@ -156,6 +159,7 @@ export function DocumentPane({
   scheme,
   active,
   pendingAnchor,
+  pendingLine = null,
   findRequest = null,
   onFindShown,
   onAnchorShown,
@@ -511,6 +515,12 @@ export function DocumentPane({
   }, [editing, onEditor]);
   const { viewer, expandDiagram, expandImage, closeViewer } = useZoomViewer(active);
   const { find, findSeed, findResult, setFindResult, replaced, openFind, openFindOn, endReplace, runFind, stepFind, recountFind, replaceMatch, replaceAll, closeFind } = useFind(documentHandle);
+  // Go to line (Ctrl+G, #88): open, and a token that refocuses its field; it takes the find bar's place.
+  const [goTo, setGoTo] = useState<{ open: boolean; token: number }>({ open: false, token: 0 });
+  const closeGoTo = useCallback(() => {
+    setGoTo((current) => ({ ...current, open: false }));
+    documentHandle.current?.focus();
+  }, []);
   const finding = useLatest(find.open && find.query !== '');
 
   // The outline: open for the window, shown by the active pane only. Markdown's comes with its
@@ -639,8 +649,15 @@ export function DocumentPane({
         setFollow(true);
         return true;
       },
+      goToLine: () => {
+        if (!ready) return false;
+        if (find.open) closeFind();
+        setGoTo((current) => ({ open: true, token: current.token + 1 }));
+        return true;
+      },
       find: () => {
         if (!ready) return false;
+        setGoTo((current) => ({ ...current, open: false }));
         // The tree and the table draw only the rows in view: their text is searched in the source.
         if ((json || tabular) && view === 'rendered') {
           onMessage('Find works in the source view (Ctrl+U)');
@@ -876,6 +893,18 @@ export function DocumentPane({
         onChooseEncoding={onChooseEncoding}
       />
       {loading && <DocumentLoading {...(cancellable ? { onCancel: cancelRender } : {})} />}
+      {goTo.open && !find.open && (
+        <GoToLineBar
+          lines={countLines(ready.text)}
+          focusToken={goTo.token}
+          onGo={(line) => {
+            setGoTo((current) => ({ ...current, open: false }));
+            documentHandle.current?.goToLine(line);
+            documentHandle.current?.focus();
+          }}
+          onClose={closeGoTo}
+        />
+      )}
       {find.open && (
         <FindBar
           key={findSeed?.token ?? 0}
@@ -909,6 +938,7 @@ export function DocumentPane({
           spellCheck={spellCheck}
           replacing={find.open && find.replace}
           pendingFind={findSeed}
+          pendingLine={pendingLine}
           onPendingFind={setFindResult}
           sourceCursor={sourceCursor}
           view={view}

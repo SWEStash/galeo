@@ -21,6 +21,7 @@ import { ProfileCatalog } from '../core/profiles/catalog';
 import { profileIdFor } from '../core/profiles/names';
 import { ThemeGate } from '../core/desktop/theme-gate';
 import { openFiles, spelledAsOpen } from '../core/routing/open-files';
+import { resolvePlaces } from '../core/routing/place';
 import { editToggle, replaceKey } from '../core/documents/edit-toggle';
 import { route, type Route, type RouteRequest, type RouteWorld } from '../core/routing/router';
 import type { SessionFile, WindowBounds, WindowWatch } from '../core/session/model';
@@ -32,6 +33,7 @@ import { MemoryPressure } from '../core/tabs/pressure';
 import { TabRegistry, type WindowState } from '../core/tabs/registry';
 import type { OpenRequest, OsShell } from '../core/ports';
 import type { EventName, Events, OtherWindow, ProfileResult, ProfilesState, StartInfo } from '../shared/contracts';
+import type { Place } from '../shared/tabs';
 import type { Command } from '../shared/keymap';
 import { DEFAULT_SETTINGS, type Settings, type SettingsNotice } from '../shared/settings';
 import { startupMode, type StartupMode } from '../core/startup';
@@ -410,18 +412,22 @@ function start(initialMode: StartupMode): void {
   cleanups.add((windowId) => droppedFolders.delete(windowId));
   /**
    * Shows files in the window: their tabs if it has them (whatever the case of their names, when it's
-   * the same file), else new ones after the shown one (or `after`).
+   * the same file), else new ones after the shown one (or `after`). Returns each file's tab, in order.
    */
-  const openInWindow = async (windowId: number, files: readonly string[], after?: string | null, chosen = false) => {
+  const openTabs = async (windowId: number, files: readonly string[], after?: string | null, chosen = false): Promise<string[]> => {
     const named = await spelledAsOpen(fs, documents, windowId, files);
-    if (!profileOf(windowId)) return;
-    openFiles(documents, windowId, named, after, { chosen });
+    if (!profileOf(windowId)) return [];
+    const opened = openFiles(documents, windowId, named, after, { chosen });
     // Main showed the tab itself, so the page won't report it: the warm set hears it here.
     const shown = documents.snapshot(windowId).active;
     if (files.length > 0 && shown) {
       const ids = warm.activated(windowId, shown);
       if (ids.length > 0) demote(windowId, ids);
     }
+    return opened;
+  };
+  const openInWindow = async (windowId: number, files: readonly string[], after?: string | null, chosen = false): Promise<void> => {
+    await openTabs(windowId, files, after, chosen);
   };
   // Profiles `--profile` created, by the token their window's notice carries, until Undo or the window goes.
   const undoable = new Map<string, { profile: string; name: string; files: readonly string[]; window: number }>();
@@ -750,7 +756,11 @@ function start(initialMode: StartupMode): void {
    * Opens files where ADR-005 says. An existing window gets the tabs without being raised (no
    * focus stealing); a request without files asks for the window itself, so that one is focused.
    */
-  const openRouted = async (request: RouteRequest, files: readonly string[], { without, chosen = false, watch = null }: { without?: string; chosen?: boolean; watch?: string | null } = {}): Promise<Route> => {
+  const openRouted = async (
+    request: RouteRequest,
+    files: readonly string[],
+    { without, chosen = false, watch = null, places = [] }: { without?: string; chosen?: boolean; watch?: string | null; places?: readonly (Place | null)[] } = {},
+  ): Promise<Route> => {
     const decision = route(request, await world(without));
     if (decision.kind === 'invalid') return decision;
     if (decision.create !== null) {
@@ -768,7 +778,14 @@ function start(initialMode: StartupMode): void {
       fresh = true;
     }
     const windowId = window.webContents.id;
-    await openInWindow(windowId, files, undefined, chosen);
+    const ids = await openTabs(windowId, files, undefined, chosen);
+    // `path:42` or `path#heading` (#88): the tab, new or already open, goes there once its page has it.
+    places.forEach((place, index) => {
+      const id = ids[index];
+      if (!place || !id) return;
+      documents.placeAt(id, windowId, place);
+      sendTo(windowId, 'tabs.goTo', { id, place });
+    });
     if (watch !== null) watchFolder(windowId, watch);
     // Files added behind the reader's back, maybe on another workspace: the window asks for
     // attention, and is never raised for it (ADR-005).
@@ -783,9 +800,12 @@ function start(initialMode: StartupMode): void {
   const openRequest = async (request: OpenRequest) => {
     const parsedRequest = parseArgv(request.argv, { cwd: request.cwd, forwarded: request.source !== 'launch', resolve: path.resolve });
     if (!parsedRequest.ok) return void console.warn(`galeo: open request ignored: ${parsedRequest.error}`);
-    const { profile, newWindow, files, watch } = parsedRequest.args;
+    const { profile, newWindow, watch } = parsedRequest.args;
+    // A name ending in `:42`, `:42:7` or `#heading` opens that file there, unless the name itself is a file (#88).
+    const placed = await resolvePlaces(fs, parsedRequest.args.files);
+    const files = placed.map((file) => file.path);
     // The command line, Files or a second launch: files the reader handed over (ADR-015).
-    const routed = await openRouted({ profile, newWindow }, files, { chosen: true, watch });
+    const routed = await openRouted({ profile, newWindow }, files, { chosen: true, watch, places: placed.map((file) => file.place) });
     if (routed.kind === 'invalid') console.warn(`galeo: open request ignored: --profile name ${routed.reason}`);
   };
 

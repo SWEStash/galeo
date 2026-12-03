@@ -16,7 +16,7 @@ async function setup(count = 3, input = true) {
   const recent = new RecentFiles({ fs, utf8, path: '/s/recent.json', parse: (data) => ({ ok: true, value: data as never }), now: () => n++ });
   for (let i = 0; i < count; i++) await recent.add(`/d/f${i}.md`);
   const tabs = new TabRegistry(() => `tab-${++n}`);
-  const handlers = recentHandlers({ recent: () => recent, input: { spend: () => input }, selections: new SelectionGrants(() => `pick-${++n}`), open: async (window, path) => openFiles(tabs, window, [path]) });
+  const handlers = recentHandlers({ recent: () => recent, input: { spend: () => input }, selections: new SelectionGrants(() => `pick-${++n}`), open: async (window, path) => void openFiles(tabs, window, [path]) });
   return { recent, tabs, handlers };
 }
 
@@ -71,7 +71,7 @@ describe('recentHandlers', () => {
     };
     const [a, b] = [await listOf('a'), await listOf('b')];
     const tabs = new TabRegistry(() => `tab-${++n}`);
-    const handlers = recentHandlers({ recent: (window) => ({ 1: a, 2: b })[window], input: { spend: () => true }, selections: new SelectionGrants(() => `pick-${++n}`), open: async (window, path) => openFiles(tabs, window, [path]) });
+    const handlers = recentHandlers({ recent: (window) => ({ 1: a, 2: b })[window], input: { spend: () => true }, selections: new SelectionGrants(() => `pick-${++n}`), open: async (window, path) => void openFiles(tabs, window, [path]) });
     expect((await handlers['recent.list']([], from(2))).map((file) => file.path)).toEqual(['/d/b.md']);
     await handlers['recent.clear']([], from(1));
     expect(a.list()).toEqual([]);

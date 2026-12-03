@@ -18,6 +18,14 @@ describe('openFiles', () => {
     expect(snapshot.active).toBe(snapshot.tabs[1]!.id);
   });
 
+  it("returns each file's tab in the order given, one the window already had included", () => {
+    const tabs = registry();
+    const a = tabs.open('/d/a.md', 1);
+    const ids = openFiles(tabs, 1, ['/d/b.md', '/d/a.md']);
+    expect(ids).toEqual([tabs.list(1)[1]!.id, a.id]);
+    expect(tabs.list(1)[1]!.path).toBe('/d/b.md');
+  });
+
   it('shows a file the window already has instead of opening it again', () => {
     const tabs = registry();
     const a = tabs.open('/d/a.md', 1);

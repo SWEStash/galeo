@@ -70,6 +70,7 @@ describe('buildApi', () => {
       'windows',
       'openSettings',
       'onChanged',
+      'onGoTo',
       'onDemote',
       'onStale',
       'onDragging',
