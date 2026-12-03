@@ -1,0 +1,23 @@
+From 0123456789abcdef0123456789abcdef01234567 Mon Sep 17 00:00:00 2001
+From: <img src="https://example.com/author.png" onerror="alert(1)"> <x@example.com>
+Date: Thu, 3 Dec 2026 10:00:00 +0000
+Subject: [PATCH] <script>fetch('https://example.com/subject')</script>
+
+See https://example.com/tracker.png and javascript:fetch('https://1.1.1.1').
+<iframe src="https://example.com/frame"></iframe>
+---
+diff --git a/<svg onload=alert(1)>.md b/<svg onload=alert(1)>.md
+index 1111111..2222222 100644
+--- a/<svg onload=alert(1)>.md
++++ b/<svg onload=alert(1)>.md
+@@ -1,3 +1,3 @@ <a href="https://example.com/hunk">hunk</a>
+ ![pixel](https://example.com/pixel.png)
+-<link rel="stylesheet" href="https://example.com/old.css">
++<style>@import url(https://example.com/new.css);</style>
+ <object data="https://example.com/object"></object>
+diff --git a/"__proto__" b/constructor
+similarity index 90%
+rename from "__proto__"
+rename to constructor
+-- 
+2.53.0

@@ -18,10 +18,12 @@ const base: Props = {
   renderAnyway: false,
   tabular: false,
   json: false,
+  patch: false,
   disk: null,
   diskActions: { 'disk-changed': [], 'disk-deleted': [], 'disk-unreadable': [] },
   render: { status: 'idle', html: null, outline: [], words: null, ...idle, renderAnyway: vi.fn() } as unknown as Props['render'],
   jsonTree: { status: 'idle', ...idle } as Props['jsonTree'],
+  diff: { status: 'idle', ...idle } as Props['diff'],
   csvTable: { status: 'idle', ...idle, showAnyway: vi.fn() } as unknown as Props['csvTable'],
   shownTable: null,
   onShowRendered: vi.fn(),
@@ -45,6 +47,8 @@ describe('DocumentBanners', () => {
     expect(await banners({ ready: tooLarge, view: 'source', tabular: true })).toEqual([['too-large', ['Show as table']]]);
     root!.unmount();
     expect(await banners({ ready: tooLarge, view: 'source', json: true })).toEqual([['too-large', []]]);
+    root!.unmount();
+    expect(await banners({ ready: tooLarge, view: 'source', patch: true })).toEqual([['too-large', []]]);
     root!.unmount();
     expect(await banners({ ready: tooLarge, view: 'source', renderAnyway: true })).toEqual([]);
   });
@@ -75,6 +79,14 @@ describe('DocumentBanners', () => {
   ])('says a tree failed (%s) and offers its way back', async (reason, kind, buttons) => {
     const jsonTree = { ...base.jsonTree, status: 'failed', reason } as unknown as Props['jsonTree'];
     expect(await banners({ jsonTree })).toEqual([[kind, buttons]]);
+  });
+
+  it('says a diff too long to draw is too large in the source view, and a failed one as a tree does (ADR-039)', async () => {
+    expect(await banners({ diff: { ...base.diff, status: 'too-large' } as Props['diff'], view: 'source' })).toEqual([['too-large', []]]);
+    root!.unmount();
+    expect(await banners({ diff: { ...base.diff, status: 'none' } as Props['diff'], view: 'source' })).toEqual([]);
+    root!.unmount();
+    expect(await banners({ diff: { ...base.diff, status: 'failed', reason: 'cancelled' } as unknown as Props['diff'] })).toEqual([['render-cancelled', ['Try again']]]);
   });
 
   it('counts the rows a capped table shows, not counting its header, outside the source view', async () => {

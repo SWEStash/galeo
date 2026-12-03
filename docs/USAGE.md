@@ -201,7 +201,7 @@ galeo reads nothing in the folder until you open a file: the list comes from fil
   bar counts the changes. While you watch a tab, the marks add up. **F7** and **Shift+F7** go to
   the next and previous change; *Clear change marks* in the palette starts again from what is
   shown. Your own edits are never marked, and nothing is kept after galeo quits.
-- **Views**: Ctrl+U switches a Markdown or JSON file between rendered (or tree) and source; Alt+Z toggles wrapping;
+- **Views**: Ctrl+U switches a Markdown, JSON or diff file between rendered (or tree) and source; Alt+Z toggles wrapping;
   logs open in source view, and End follows the end of a growing log. A log line shows its level
   as a badge (ERR, WRN, INF, DBG), its timestamp muted, its level word in the level's colour and
   the keys of `key=value` pairs and JSON lines in colour; error and warning lines are tinted.
@@ -223,6 +223,15 @@ galeo reads nothing in the folder until you open a file: the list comes from fil
   rows the table shows the first ones and says how many there are. A file over 100 MB opens as
   source with **Show as table** (up to 256 MB); a big table may take a few seconds. Find (Ctrl+F)
   works in the source view.
+- **Diffs and patches** (`.diff`, `.patch`) open as a **diff**: each file's header (its path,
+  `old → new` for a rename, *new*, *deleted*, *renamed* or *binary*, and `+N −M`) stays on top
+  while you scroll its lines, and every line shows its old and new line numbers, with a `+` or `−`
+  beside an added or removed line. A patch from `git format-patch` (or `git log -p`) shows each
+  commit's subject, author and date above its files, and the outline (Ctrl+Shift+O) lists the
+  commits and files. Lines don't wrap: ←/→ scroll sideways. Find (Ctrl+F) searches the patch's
+  text and shows each match on its line; change marks mark the changed lines. Ctrl+U shows the
+  highlighted text, on the same line. A file with no diff in it (no `diff`, `---`/`+++` or `@@`
+  lines) opens as source, and so does a patch over 20 MB or 500,000 lines.
 - **Code and data files**: YAML, TOML and source code (TypeScript, Python, Rust, Go, shell,
   C and many more) open in the source view, highlighted, and so do JSON's source and JSON Lines
   (`.jsonl`, `.ndjson`). Ctrl+Shift+[ folds the block at the

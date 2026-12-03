@@ -1,0 +1,45 @@
+commit cee2d58f0b38119474d00a833bc6d8b3fb540b37
+Author: Tester <t@example.com>
+Date:   Thu Dec 3 14:03:13 2026 -0300
+
+    Change several files
+    
+    A body line.
+
+diff --git a/a.txt b/a.txt
+index b00a0f1..f94270c 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1,8 +1,9 @@
+ one
+-two
++TWO
+ three
+ four
+ five
+ six
+ seven
+ eight
++nine
+\ No newline at end of file
+diff --git a/added.md b/added.md
+new file mode 100644
+index 0000000..92d5444
+--- /dev/null
++++ b/added.md
+@@ -0,0 +1 @@
++fresh
+diff --git a/deleted.txt b/deleted.txt
+deleted file mode 100644
+index 286c5f5..0000000
+--- a/deleted.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-gone
+diff --git a/img.bin b/img.bin
+index bdc955b..350ed01 100644
+Binary files a/img.bin and b/img.bin differ
+diff --git a/old-name.md b/new-name.md
+similarity index 100%
+rename from old-name.md
+rename to new-name.md

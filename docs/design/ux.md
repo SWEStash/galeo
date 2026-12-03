@@ -380,6 +380,19 @@ labelled placeholder boxes (`<Callout>` with its props listed).
   any other text file as one. Ctrl+U shows the raw text;
   Ctrl+\ puts the table beside its source (F13), rows aligned with their lines, and the table
   follows the text while editing.
+- (v0.12, #124) **Diffs and patches** (`.diff`, `.patch`) open as a **diff**, drawn only where in
+  view (ADR-039): one row per line, with its old and new line numbers and a `+` / `−` mark beside
+  an added or removed line (and a tint: never colour alone). Each file starts with a header row
+  (path, `old → new` for a rename or copy, *new* / *deleted* / *renamed* / *binary*, `+N −M`,
+  "counts don't match" when a hunk's lines didn't match its `@@` line) that stays on top while its
+  lines scroll; each hunk's `@@` line keeps the function name git puts after it; "\ No newline at
+  end of file" and binary notes are muted. `git format-patch`, `git log -p` and `git show` output
+  shows each commit's subject, author and date above its message and files. Text the reader
+  doesn't recognise shows as it is, in place. Lines don't wrap: the view scrolls sideways (←/→ on
+  the focused view). The outline lists the commits and files. Find searches the source text and
+  highlights each match on its row; change marks (F20) mark rows. No split (Ctrl+\ says so); Ctrl+U
+  toggles the highlighted source, keeping the line. A file with no file headers or hunks opens as
+  source, quietly; over 20 MB or 500,000 lines, as source with the too-large banner.
 - **YAML, TOML and source code** open in the **source** view with syntax highlighting, fold
   markers in the gutter and, for YAML and TOML, an outline of the top-level keys (Ctrl+Shift+O).
 - Edit mode (Ctrl+E) always edits the source; leaving it, or saving, refreshes the tree or table.
@@ -519,8 +532,8 @@ labelled placeholder boxes (`<Callout>` with its props listed).
   paragraph, a table row); the source view marks lines. A mark is an amber bar beside the block
   (on the line number in the source view) and a light tint; where text was removed, a line above
   the block that followed it (below the last block, for text removed at the end). A screen reader
-  hears "changed" or "text removed before this" on the block. Logs, the JSON tree and the table
-  get no marks.
+  hears "changed" or "text removed before this" on the block. A rendered diff marks its rows, as
+  the source view marks lines (v0.12). Logs, the JSON tree and the table get no marks.
 - The status bar says "3 changes" (counted in the view showing). F7 / Shift+F7 go to the next /
   previous mark, wrapping round, and the status says "Change 2 of 5" (or "No changes since you
   last looked"). **Clear change marks** (palette) takes what is shown as the new starting point.
@@ -566,7 +579,7 @@ labelled placeholder boxes (`<Callout>` with its props listed).
 | **Missing** | Path gone (deleted, renamed, not yet created) | Path, "File not found", last-seen time; tab label struck | Close tab · Reveal folder · Retries automatically |
 | **No permission** | EACCES | "galeo can't read this file (permission denied)" | Close tab |
 | **Can't display** | Binary / unsupported | "This looks like a binary file" + size + type | Open with default app (native menu; **not offered** for executables or launchers: `.desktop`, `.sh`, `.run`, AppImage, Java and Flatpak apps, executable bit, or a symlink to one; on macOS and Windows only for known document types: images, PDF, office documents without macros, audio and video, and the text formats galeo reads, ADR-028) · Reveal in Files |
-| **Too large to render** | Markdown > threshold (5 MB); (v0.3) JSON or CSV over its limit | Source view + banner "Large file shown as source" | Render anyway (Markdown) · Show as table (CSV/TSV, up to the 256 MB read cap; ADR-020) |
+| **Too large to render** | Markdown > threshold (5 MB); (v0.3) JSON or CSV over its limit; (v0.12) a diff over 20 MB or 500,000 lines | Source view + banner "Large file shown as source" | Render anyway (Markdown) · Show as table (CSV/TSV, up to the 256 MB read cap; ADR-020) |
 | **Not valid JSON** (v0.3) | `.json` that doesn't parse | Source view + banner "Not valid JSON: line L, column C"; cursor at the error | Edit (Ctrl+E) |
 | **Rows not shown** (v0.3) | CSV/TSV with more rows than the table shows | Table + notice "Showing N of M rows" | Show source (Ctrl+U) |
 | **Unknown encoding** | Invalid UTF-8, detection unsure | Content shown with replacement chars + banner naming the guessed encoding | Reopen with encoding… |

@@ -62,6 +62,23 @@ for (const scheme of SCHEMES) {
       }
     });
 
+    test('the diff view, its file header kept on top and a found match (#124)', async () => {
+      const patch = path.resolve(import.meta.dirname, '../fixtures/diff/change.patch');
+      const { app, window, close } = await launchApp(['--', patch]);
+      try {
+        await setScheme(app, scheme);
+        const document = shownPanel(window).getByTestId('document');
+        await expect(document.locator('.galeo-diff-commit')).toBeVisible();
+        await document.evaluate((element) => (element.scrollTop = 22 * 22));
+        await expect(document.locator('.galeo-diff-sticky .galeo-diff-row')).toBeVisible();
+        await window.keyboard.press('ControlOrMeta+F');
+        await shownPanel(window).getByRole('searchbox', { name: 'Find in document' }).fill('two');
+        expect(await violations(window, '[data-testid="tab-panel"][data-active="true"]'), 'diff').toEqual([]);
+      } finally {
+        await close();
+      }
+    });
+
     test('the outline and the find bar, with their close buttons (#70)', async () => {
       const { app, window, close } = await launchApp(['--', fixture('basic.md')]);
       try {

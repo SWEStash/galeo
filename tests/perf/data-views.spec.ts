@@ -5,7 +5,7 @@ import { launchApp, tempHome } from '../helpers/launch';
 import { checkBudget, summarize, type Summary } from './stats';
 
 const RUNS = 3;
-const budgets = (await import('./budgets.json', { with: { type: 'json' } })).default as { jsonTreeOpenMs: number; csvTableOpenMs: number };
+const budgets = (await import('./budgets.json', { with: { type: 'json' } })).default as { jsonTreeOpenMs: number; csvTableOpenMs: number; diffOpenMs: number };
 const factor = process.env['GALEO_PERF_ENFORCE'] === '1' ? 1 : 3;
 
 /** JSON near the tree's limits (ADR-018): just under 10 MB and 200,000 nodes. */
@@ -24,6 +24,19 @@ function bigCsv(): string {
     size += row.length;
   }
   return parts.join('');
+}
+
+/** A patch near the diff view's limits (ADR-039): 450,000 lines in 25 files, about 19 MB. */
+function bigDiff(): string {
+  const parts: string[] = [];
+  for (let file = 0; file < 25; file++) {
+    parts.push(`diff --git a/src/file-${file}.ts b/src/file-${file}.ts`, `--- a/src/file-${file}.ts`, `+++ b/src/file-${file}.ts`, '@@ -1,17996 +1,17996 @@');
+    for (let line = 1; line <= 17_996; line++) {
+      const text = `const value${line} = compute(${line}, 'text');`;
+      parts.push(line % 10 === 0 ? `-${text}` : line % 10 === 1 && line > 1 ? `+${text}` : ` ${text}`);
+    }
+  }
+  return `${parts.join('\n')}\n`;
 }
 
 /** Frame times while scrolling the view by a screen's third per frame, 150 frames. */
@@ -55,6 +68,7 @@ function record(metric: string, open: Summary, frames: Summary, bytes: number) {
 for (const [metric, name, make, shown, budget] of [
   ['json-tree-open', 'big.json', bigJson, '[role=treeitem]', 'jsonTreeOpenMs'],
   ['csv-table-open', 'big.csv', bigCsv, '[role=gridcell]', 'csvTableOpenMs'],
+  ['diff-open', 'big.diff', bigDiff, '.galeo-diff-body [role=row]', 'diffOpenMs'],
 ] as const) {
   test(`${name} opens in its rich view within the budget and scrolls smoothly`, async () => {
     test.setTimeout(RUNS * 90_000);

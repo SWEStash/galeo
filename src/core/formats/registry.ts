@@ -23,6 +23,9 @@ export const JSON_TREE_MAX_BYTES = 10 * 1024 * 1024;
 /** CSV/TSV past this opens as source, unless the reader asks for the table (ADR-018, ADR-020). */
 export const TABLE_MAX_BYTES = 100 * 1024 * 1024;
 
+/** A patch past this opens as source (ADR-039 "Limits"; its line limit is the reader's). */
+export const DIFF_RENDER_MAX_BYTES = 20 * 1024 * 1024;
+
 const table = (extensions: readonly string[]): FormatSpec => ({ extensions, defaultView: 'rendered', renderMaxBytes: TABLE_MAX_BYTES });
 
 /** Source code: extensions and whole names, from the shared table that also names each language. */
@@ -66,6 +69,7 @@ export const FORMATS: Readonly<Record<FormatId, FormatSpec>> = {
   // A pipe-separated file is read as CSV: Auto finds the pipe (ADR-021).
   csv: table(['.csv', '.psv']),
   tsv: table(['.tsv']),
+  diff: { extensions: ['.diff', '.patch'], defaultView: 'rendered', renderMaxBytes: DIFF_RENDER_MAX_BYTES },
   code: { ...sourceOnly(CODE_EXTENSIONS), matchesName: (name) => CODE_NAMES.has(name) },
   plain: {
     extensions: [],

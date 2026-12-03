@@ -2,11 +2,13 @@ import { SPLIT_MAX_RATIO, SPLIT_MIN_RATIO, type ViewMode } from '../../shared/fo
 import documentCss from './document.css?inline';
 import type { CsvTable } from '../../shared/csv';
 import { createCsvTableView, type CsvTableView } from './csv-table-view';
+import type { DiffModel } from './diff-model';
+import { createDiffView, type DiffView } from './diff-view';
 import type { TreeModel } from './json-tree-model';
 import { createJsonTreeView, type JsonTreeView } from './json-tree-view';
 
 /**
- * A rendered view that draws only what is in view (the JSON tree, the CSV table): it answers for
+ * A rendered view that draws only what is in view (the JSON tree, the CSV table, a diff): it answers for
  * the reader's place itself, since there are no blocks to measure (ADR-018). The table also places
  * fractional lines, for split's scroll sync (ADR-014).
  */
@@ -46,7 +48,11 @@ export interface DocumentHost {
   setTable(text: string, table: CsvTable, label: string, options?: { header?: boolean }): void;
   /** The table shown, or null. */
   readonly table: CsvTableView | null;
-  /** The tree or table shown, which answers for the place; null for other content. */
+  /** Shows a diff named `label`; a new version keeps the line at the top (ADR-039). */
+  setDiff(model: DiffModel, label: string): void;
+  /** The diff shown, or null. */
+  readonly diff: DiffView | null;
+  /** The tree, table or diff shown, which answers for the place; null for other content. */
   readonly placed: PlacedView | null;
   /** The source view, created on first use and updated in place afterwards (after `loadSourceView`). */
   /** `grownFrom`: `text` is the shown text, up to there, plus what was added (ADR-033), so only that is inserted. */
@@ -194,7 +200,8 @@ export function mountDocumentHost(container: HTMLElement): DocumentHost {
   let sourceText: string | null = null;
   let tree: JsonTreeView | null = null;
   let table: CsvTableView | null = null;
-  /** Other content replaces a tree or a table. */
+  let diff: DiffView | null = null;
+  /** Other content replaces a tree, a table or a diff. */
   const dropTree = () => {
     tree?.dispose();
     tree = null;
@@ -205,8 +212,13 @@ export function mountDocumentHost(container: HTMLElement): DocumentHost {
     table = null;
     article.classList.remove('galeo-csv');
   };
+  const dropDiff = () => {
+    diff?.dispose();
+    diff = null;
+    article.classList.remove('galeo-diff-document');
+  };
   /** Readies the column for a view of its own, once. */
-  const clearFor = (kind: 'galeo-json' | 'galeo-csv') => {
+  const clearFor = (kind: 'galeo-json' | 'galeo-csv' | 'galeo-diff-document') => {
     article.classList.remove('galeo-text-reader');
     article.classList.add(kind);
     article.replaceChildren();
@@ -224,8 +236,11 @@ export function mountDocumentHost(container: HTMLElement): DocumentHost {
     get table() {
       return table;
     },
+    get diff() {
+      return diff;
+    },
     get placed() {
-      return tree ?? table;
+      return tree ?? table ?? diff;
     },
     get renderedScroller() {
       return container.dataset['view'] === 'split' ? renderedPane : container;
@@ -233,12 +248,14 @@ export function mountDocumentHost(container: HTMLElement): DocumentHost {
     setContent(html) {
       dropTree();
       dropTable();
+      dropDiff();
       article.classList.remove('galeo-text-reader');
       setTrustedHtml(article, html);
     },
     setReaderText(text) {
       dropTree();
       dropTable();
+      dropDiff();
       article.classList.add('galeo-text-reader');
       article.replaceChildren(
         ...textParagraphs(text).map(({ line, text: paragraph }) => {
@@ -252,6 +269,7 @@ export function mountDocumentHost(container: HTMLElement): DocumentHost {
     setTree(model, label) {
       if (!tree) {
         dropTable();
+        dropDiff();
         clearFor('galeo-json');
         tree = createJsonTreeView({ parent: article, scroller: () => host.renderedScroller, label });
       }
@@ -260,10 +278,20 @@ export function mountDocumentHost(container: HTMLElement): DocumentHost {
     setTable(text, next, label, options) {
       if (!table) {
         dropTree();
+        dropDiff();
         clearFor('galeo-csv');
         table = createCsvTableView({ parent: article, scroller: () => host.renderedScroller, label });
       }
       table.setTable(text, next, options);
+    },
+    setDiff(model, label) {
+      if (!diff) {
+        dropTree();
+        dropTable();
+        clearFor('galeo-diff-document');
+        diff = createDiffView({ parent: article, scroller: () => host.renderedScroller, label });
+      }
+      diff.setModel(model);
     },
     showSource(text, language, wrap, grownFrom) {
       if (!source) {

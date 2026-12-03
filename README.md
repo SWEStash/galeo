@@ -61,7 +61,7 @@ does, how to remove it, and how to [check a download](docs/USAGE.md#checking-a-d
   and links to files that don't exist are marked.
 - **Editing**: raw text with a live split preview, and Vim keys and spell check if you want them.
   Saving keeps the file's encoding, line endings and permissions.
-- **Data and code**: JSON as a tree, CSV and TSV as a table, YAML, TOML and source code
+- **Data and code**: JSON as a tree, CSV and TSV as a table, diffs and patches with line numbers per file, YAML, TOML and source code
   highlighted, MDX rendered with nothing in it running.
 - **Tabs, windows and profiles**: browser-like tabs, on top or on the left, that pin and move between
   windows; sessions that come back after a restart; a profile per project, with its own launcher on

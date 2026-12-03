@@ -31,6 +31,7 @@ const BADGES: Readonly<Record<FormatId, string>> = {
   toml: 'TOML',
   csv: 'CSV',
   tsv: 'TSV',
+  diff: 'DIFF',
   code: 'CODE',
   plain: 'TXT',
 };

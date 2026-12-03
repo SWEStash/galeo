@@ -29,6 +29,10 @@ const PRIMARY: Record<string, number> = Object.fromEntries(
   [...css.matchAll(/--galeo-chrome-primary(?:-([a-z]+))?: color-mix\(in srgb, var\(--galeo-color-accent\) (\d+)%/g)].map(([, name, share]) => [name ?? '', Number(share) / 100]),
 );
 
+/** The added and removed lines' tint in a rendered diff (document.css), as a share of the colour. */
+const documentCss = readFileSync(path.resolve(import.meta.dirname, '../../../src/renderer/document/document.css'), 'utf8');
+const DIFF_TINT = Number(/var\(--galeo-color-diff-added\) (\d+)%, transparent/.exec(documentCss)![1]) / 100;
+
 const light = colours(':root');
 const SCHEMES = { light, dark: { ...light, ...colours(":root[data-scheme='dark']") } };
 // What text and controls sit on: the page, and the tab bar, code blocks and panels (`code-bg`).
@@ -50,6 +54,14 @@ describe.each(Object.entries(SCHEMES))('the %s theme (UX §6, WCAG 2.1 AA)', (_s
 
   it.each(['focus', 'control-border', 'changed', 'link-missing'])('%s, which identifies a control or a mark, stands out 3:1 or more', (token) => {
     for (const surface of SURFACES) expect(contrast(tokens[token]!, tokens[surface]!), `${token} on ${surface}`).toBeGreaterThanOrEqual(3);
+  });
+
+  // A rendered diff (ADR-039): its + and − marks stand out on their tinted line, whose text still reads.
+  it.each(['diff-added', 'diff-removed'])('a %s line keeps its mark at 3:1 and its text at 4.5:1 on its tint', (token) => {
+    expect(DIFF_TINT).toBeGreaterThan(0);
+    const tint = mix(tokens[token]!, DIFF_TINT, tokens['bg']!);
+    expect(contrast(tokens[token]!, tint), 'mark').toBeGreaterThanOrEqual(3);
+    for (const text of ['fg', 'muted']) expect(contrast(tokens[text]!, tint), text).toBeGreaterThanOrEqual(4.5);
   });
 
   // A main action's button (`--galeo-chrome-primary*`): a tint of the accent and text mixed from it, at rest,
