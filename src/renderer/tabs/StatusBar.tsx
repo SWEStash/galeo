@@ -4,6 +4,7 @@ import type { Command } from '../../shared/keymap';
 import type { ChosenEncoding } from '../../shared/contracts';
 import { useDispatcher } from '../commands/useCommands';
 import { EncodingMenu } from '../document/EncodingMenu';
+import { ChangesMenu } from './ChangesMenu';
 import { TableOptionsMenu } from '../document/TableOptionsMenu';
 import { ENCODING_NAMES } from '../document/encodings';
 import { RENDERED_VIEW_NAMES } from '../document/formats';
@@ -115,7 +116,7 @@ export function StatusBar({ view, store, say, children }: { view: TabsView; stor
       {status?.table && <TableOptionsMenu className="status-table" options={status.table} onCommand={(command) => dispatcher.run(command)} />}
       {metrics && <span data-testid="status-metrics">{metrics}</span>}
       {tasks && <span data-testid="status-tasks">{tasks}</span>}
-      {status?.changes && <span data-testid="status-changes">{status.changes}</span>}
+      {status?.changes && <ChangesMenu note={status.changes} comparing={status.comparing ?? 'look'} onCommand={(command) => dispatcher.run(command)} />}
       {status?.options?.followable && (
         <button type="button" className="status-follow" data-testid="status-follow" aria-pressed={status.follow} title="Follow the end (End)" onClick={() => dispatcher.run('toggleFollow')}>
           ⇣ Follow

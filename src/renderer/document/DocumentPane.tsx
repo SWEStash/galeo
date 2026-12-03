@@ -3,7 +3,7 @@ import type { VimHooks, VimMode } from '../edit/vim-keys';
 import { exportPdf } from './pdf-export';
 import type { DocumentMenuContext } from '../../shared/contracts/ipc';
 import type { ChosenEncoding, DocumentContent, Recovered } from '../../shared/contracts';
-import type { ImageResult, SaveResult, TaskToggleResult } from '../../shared/documents';
+import type { HeadReason, ImageResult, SaveResult, TaskToggleResult } from '../../shared/documents';
 import { DiffDialog } from '../edit/DiffDialog';
 import type { Editor } from '../edit/editors';
 import { workerFormat, type ViewMode } from '../../shared/formats';
@@ -36,7 +36,7 @@ import { useRenderedHtml } from './useRenderedHtml';
 import { afterToggleSource, afterToggleSplit, shownView, viewForEditing, type SingleView, type ViewToggle } from './view-modes';
 import type { EditRequest, FindRequest } from './requests';
 import { countLines, DISK_UNSAVED, formatView, notSaved } from './pane-model';
-import { useChangeMarks } from './useChangeMarks';
+import { useChangeMarks, type KeptMarks } from './useChangeMarks';
 import { useFind } from './useFind';
 import { GoToLineBar } from './GoToLineBar';
 import { useZoomViewer } from './useZoomViewer';
@@ -62,6 +62,8 @@ export interface DocumentPaneProps {
   pendingAnchor: { anchor: string; token: number } | null;
   /** A line to go to in the view showing (#88); a new token goes again. */
   pendingLine?: { line: number; column?: number; token: number } | null;
+  /** Main's side of change marks: kept across restarts, and the last commit (ADR-040). */
+  keptMarks?: KeptMarks | undefined;
   /** A match chosen in find in all tabs, to open the find bar on; a new token opens it again. */
   findRequest?: FindRequest | null | undefined;
   /** `findRequest` was taken. */
@@ -144,6 +146,15 @@ function tickNotSaved(result: Exclude<TaskToggleResult, { kind: 'saved' }>): str
 /** Unsaved text goes to main once typing pauses this long. */
 const KEEP_MS = 1000;
 
+/** Why the marks can't compare with the last commit (ADR-040), as the status bar says it. */
+const HEAD_REASONS: Record<HeadReason, string> = {
+  'no-git': 'No git to compare with',
+  'not-repo': 'Not in a git repository',
+  'not-committed': 'Not in the last commit',
+  'too-large': 'Too large to compare',
+  failed: "Couldn't read the last commit",
+};
+
 /** Split while editing re-renders once typing pauses this long, and at least this often (ADR-014). */
 const PREVIEW_TIMING = { pauseMs: 150, maxMs: 1000 };
 
@@ -160,6 +171,7 @@ export function DocumentPane({
   active,
   pendingAnchor,
   pendingLine = null,
+  keptMarks,
   findRequest = null,
   onFindShown,
   onAnchorShown,
@@ -212,6 +224,8 @@ export function DocumentPane({
   const [narrow, setNarrow] = useState(false);
   // The reader's table options for this tab, kept with its view state (ADR-021).
   const [tableOptions, setTableOptions] = useState<TableOptions>(initialViewState.table ?? {});
+  // What change marks compare with: the last look (ADR-030) or the last commit (ADR-040).
+  const [compare, setCompare] = useState<'look' | 'head'>(initialViewState.compare ?? 'look');
   const shape = ready ? formatView(ready.format, tableOptions.asTable === true) : null;
   const views = shape?.views ?? null;
   const format = ready ? workerFormat(ready.format) : null;
@@ -293,7 +307,17 @@ export function DocumentPane({
   // the replace row opens once the editor shows and took the caret, so the find field keeps the focus.
   const replacePending = useRef(false);
   // What changed since the reader last looked (ADR-030): rendered Markdown and the source view, not logs.
-  const changeMarks = useChangeMarks({ tabId, path: ready?.path ?? '', text: ready?.text ?? null, version: ready?.version ?? null, active, editing, encoding: ready?.encoding ?? null });
+  const changeMarks = useChangeMarks({
+    tabId,
+    path: ready?.path ?? '',
+    text: ready?.text ?? null,
+    version: ready?.version ?? null,
+    active,
+    editing,
+    encoding: ready?.encoding ?? null,
+    compare,
+    kept: keptMarks,
+  });
   const shownChanges = ready && ready.format !== 'log' ? changeMarks.ranges : null;
   const [changeCount, setChangeCount] = useState({ count: 0, mostChanged: false });
   // A split in a window too narrow for it shows one view; the toggles still act on the split.
@@ -684,6 +708,16 @@ export function DocumentPane({
       findPrevious: step(-1),
       nextChange: goToChange(1),
       previousChange: goToChange(-1),
+      compareWithHead: () => {
+        if (!ready || ready.format === 'log') return false;
+        setCompare('head');
+        return true;
+      },
+      compareWithLook: () => {
+        if (!ready || ready.format === 'log') return false;
+        setCompare('look');
+        return true;
+      },
       clearChangeMarks: () => {
         if (!ready) return false;
         changeMarks.clear();
@@ -817,21 +851,26 @@ export function DocumentPane({
       ...(follow ? { follow: true as const } : {}),
       ...(ratio !== 0.5 ? { ratio } : {}),
       ...(Object.keys(tableOptions).length > 0 ? { table: tableOptions } : {}),
+      ...(compare === 'head' ? { compare } : {}),
     });
-  }, [onViewState, chosenView, follow, ratio, tableOptions]);
+  }, [onViewState, chosenView, follow, ratio, tableOptions, compare]);
 
   // Only the source view shows the file's lines; rendered and reader views wrap to the window.
   const lines = useMemo(() => (ready && view !== 'rendered' ? countLines(ready.text) : null), [ready, view]);
   // An article's prose is counted by the worker as it renders; reader text is all prose.
   const textWords = useMemo(() => (ready && reader ? countWords(ready.text) : null), [ready, reader]);
   const words = article ? render.words : textWords;
-  const changesNote = changeCount.mostChanged
-    ? 'Most of this document changed'
-    : changeMarks.tooLarge
-      ? 'Too large to mark changes'
-      : shownChanges && changeCount.count > 0
-        ? plural(changeCount.count, 'change', 'changes')
-        : null;
+  const changesNote = changeMarks.headReason
+    ? HEAD_REASONS[changeMarks.headReason]
+    : changeCount.mostChanged
+      ? `Most of this document changed${compare === 'head' ? ' since last commit' : ''}`
+      : changeMarks.tooLarge
+        ? 'Too large to mark changes'
+        : shownChanges && changeCount.count > 0
+          ? `${plural(changeCount.count, 'change', 'changes')}${compare === 'head' ? ' since last commit' : ''}`
+          : compare === 'head' && ready && !editing
+            ? 'No changes since last commit'
+            : null;
   useEffect(() => {
     onStatus({
       state: ready ? 'ready' : content.state,
@@ -845,12 +884,13 @@ export function DocumentPane({
       vimMode: editing && vim ? vimMode : null,
       dirty,
       changes: changesNote,
+      ...(compare === 'head' ? { comparing: 'head' as const } : {}),
       tasks: article ? render.tasks : null,
       // The status bar's Table options read these while a table shows (ADR-021).
       table: tabular && view !== 'source' ? { separator: separatorChoice, found: shownTable?.table?.separator ?? null, header } : null,
       options: { rendered: renderable, split: splittable, wrap: view === 'rendered' ? null : wrap, outline: outlined ? outlineOpen : null, followable: views?.follow === true },
     });
-  }, [onStatus, content.state, ready, view, lines, words, follow, editing, vim, vimMode, dirty, changesNote, render.tasks, tabular, separatorChoice, shownTable?.table, header, renderable, splittable, wrap, outlined, outlineOpen, views?.follow]);
+  }, [onStatus, content.state, ready, view, lines, words, follow, editing, vim, vimMode, dirty, changesNote, compare, render.tasks, tabular, separatorChoice, shownTable?.table, header, renderable, splittable, wrap, outlined, outlineOpen, views?.follow]);
 
   // Ready content is always shown: no document means the content is a state of its own.
   const menu = () => onContextMenu({ tree: treeModel !== null && view === 'rendered', rich: article && view !== 'source' });

@@ -12,6 +12,7 @@ import type { TabRegistry, WindowState } from '../../core/tabs/registry';
 import { parseRecentFiles, parseSession } from '../session/schemas';
 import { parseGlobalSettings, parseProfileFile } from '../settings/schemas';
 import { windowBounds } from '../window/factory';
+import { SeenStore } from '../marks/seen-store';
 
 const CLOSED_WINDOWS = 10;
 
@@ -37,6 +38,8 @@ export class ProfileRuntime {
   readonly sessions: SessionStore;
   readonly recent: RecentFiles;
   readonly keeper: SessionKeeper;
+  /** The text the reader last saw of each file its tabs hold (ADR-040). */
+  readonly seen: SeenStore;
   readonly windows: BrowserWindow[] = [];
   /** Windows closed while others stayed open, newest last, until the profile stops (UX F5: Ctrl+Shift+T). */
   readonly closedWindows: { state: WindowState; bounds: WindowBounds; at: number }[] = [];
@@ -63,16 +66,30 @@ export class ProfileRuntime {
     });
     const state = path.join(paths.stateDir, 'profiles', id);
     this.sessions = new SessionStore({ fs, utf8, dir: state, parse: parseSession });
+    this.seen = new SeenStore(path.join(state, 'seen'));
     this.recent = new RecentFiles({ fs, utf8, path: path.join(state, 'recent.json'), parse: parseRecentFiles, now: Date.now });
     this.keeper = new SessionKeeper({
       tabs: deps.tabs,
       clock: deps.clock,
-      save: (session) => this.sessions.save(session).catch((error: unknown) => console.warn(`galeo: session of ${id} not saved`, error)),
+      save: (session) =>
+        this.sessions
+          .save(session)
+          .catch((error: unknown) => console.warn(`galeo: session of ${id} not saved`, error))
+          // Records of files no tab holds any more, open or reopenable, go with them (SR-18). The session
+          // saved counts too: at quit its windows may already be gone from the registry.
+          .then(() => this.seen.sweep(this.heldPaths(deps.tabs, session.windows))),
       windows: () => this.windows.map((window) => ({ id: window.webContents.id, bounds: windowBounds(window), watch: deps.watchOf(window.webContents.id) })),
       focusOrder: deps.focusOrder,
       // Nothing is saved before the session is restored and its windows are open.
       running: false,
     });
+  }
+
+  /** Every file the profile's tabs hold: in its windows, closed but reopenable, and in its closed windows. */
+  private heldPaths(tabs: TabRegistry, saved: readonly WindowState[]): Set<string> {
+    const open = this.windows.flatMap((window) => tabs.heldPaths(window.webContents.id));
+    const kept = [...saved, ...this.closedWindows.map(({ state }) => state)].flatMap((state) => state.tabs.flatMap((tab) => tab.entries.map((entry) => entry.path)));
+    return new Set([...open, ...kept]);
   }
 
   /** Keeps a closing window's tabs for Ctrl+Shift+T; at most 10 windows. */
@@ -97,6 +114,6 @@ export class ProfileRuntime {
     else await this.keeper.flushOnQuit();
     this.settings.stop();
     // Writes already under way land before anyone deletes, restarts or quits past this profile.
-    await Promise.all([this.sessions.idle(), this.recent.idle()]);
+    await Promise.all([this.sessions.idle(), this.recent.idle(), this.seen.idle()]);
   }
 }

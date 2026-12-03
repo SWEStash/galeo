@@ -75,6 +75,8 @@ export const COMMANDS = {
   nextChange: { label: 'Next change', group: 'Go', runs: 'page' },
   previousChange: { label: 'Previous change', group: 'Go', runs: 'page' },
   clearChangeMarks: { label: 'Clear change marks', group: 'View', runs: 'page' },
+  compareWithHead: { label: 'Compare with last commit', group: 'View', runs: 'page' },
+  compareWithLook: { label: 'Compare with last look', group: 'View', runs: 'page' },
   expandAll: { label: 'Expand all nodes', group: 'View', runs: 'page' },
   collapseAll: { label: 'Collapse all nodes', group: 'View', runs: 'page' },
   copyJsonPath: { label: 'Copy JSON path', group: 'View', runs: 'page' },

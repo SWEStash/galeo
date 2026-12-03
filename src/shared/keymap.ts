@@ -83,6 +83,9 @@ const BASE = {
   nextChange: ['F7'],
   previousChange: ['Shift+F7'],
   clearChangeMarks: [],
+  /** Palette and the status bar's change count (ADR-040). */
+  compareWithHead: [],
+  compareWithLook: [],
   expandAll: [],
   collapseAll: [],
   copyJsonPath: [],

@@ -70,6 +70,11 @@ export type SaveResult =
   | { kind: 'refused'; reason: 'not-editable' | 'no-input' };
 
 /** What ticking a task box while reading did (ADR-031): saved, or why not. */
+/** Why a file has no last-commit version to compare with (ADR-040); the status bar says it, never an error. */
+export type HeadReason = 'no-git' | 'not-repo' | 'not-committed' | 'too-large' | 'failed';
+/** A file as its last commit has it, decoded as the tab reads it, or why there is none (ADR-040). */
+export type HeadText = { kind: 'text'; text: string } | { kind: 'none'; reason: HeadReason };
+
 export type TaskToggleResult =
   | { kind: 'saved'; version: string }
   | { kind: 'conflict'; version: string | null }

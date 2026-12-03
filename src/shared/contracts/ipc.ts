@@ -1,7 +1,7 @@
 // The IPC contract between main and the renderer (ADR-007, SR-11). Only names and types live
 // here: main validates every request with its own schemas, and the preload builds
 // `window.galeo` from `CHANNELS` and `EVENTS`, one fixed method per channel or event.
-import type { DocumentContent, DocumentRecord, ReadReply, FollowResult, HistoryResult, ImageResult, SaveResult, TaskToggleResult } from '../documents';
+import type { DocumentContent, DocumentRecord, HeadText, ReadReply, FollowResult, HistoryResult, ImageResult, SaveResult, TaskToggleResult } from '../documents';
 import type { FindAllResult } from '../find';
 import type { Platform, WindowCommand } from '../keymap';
 import type { SystemFont } from '../fonts';
@@ -141,6 +141,9 @@ export const CHANNELS = [
   'documents.keep',
   'documents.recover',
   'documents.findAll',
+  'marks.seen',
+  'marks.lastSeen',
+  'marks.head',
   'tabs.snapshot',
   'tabs.activated',
   'tabs.rendering',
@@ -261,6 +264,12 @@ export interface Requests {
   'documents.exportPdf': [id: string];
   /** Prints the window, its print copy ready, into the token's file. */
   'documents.printPdf': [token: string];
+  /** The reader saw this text of the tab's file: main keeps it as the file's last-seen text (ADR-040). */
+  'marks.seen': [id: string, text: string];
+  /** The text the reader last saw of the tab's file, kept across restarts, or null (ADR-040). */
+  'marks.lastSeen': [id: string];
+  /** The tab's file as its last git commit has it (ADR-040). */
+  'marks.head': [id: string];
   /** Saving the viewer's diagram (#59): main asks where and answers a one-use token for that file (null: cancelled or no input). */
   'diagrams.save': [format: 'svg' | 'png', name: string];
   /** The diagram for the token's file: its SVG text, or PNG bytes. */
@@ -405,6 +414,9 @@ export interface Responses {
   'documents.save': SaveResult;
   'documents.exportPdf': string | null;
   'documents.printPdf': 'saved' | 'refused' | 'failed';
+  'marks.seen': void;
+  'marks.lastSeen': string | null;
+  'marks.head': HeadText;
   'diagrams.save': string | null;
   /** saved; refused (unknown or late token, wrong shape, too big); failed (the write). */
   'diagrams.write': 'saved' | 'refused' | 'failed';

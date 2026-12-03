@@ -37,6 +37,36 @@ const settled = (now: () => ReturnType<typeof useChangeMarks>, check: (ranges: C
   vi.waitFor(() => check(now().ranges));
 
 describe('useChangeMarks', () => {
+  it("marks against the text main kept from an earlier run, and tells main what the reader saw (ADR-040)", async () => {
+    const kept = { seen: vi.fn(), lastSeen: vi.fn().mockResolvedValue(doc('a', 'b', 'c')), head: vi.fn() };
+    const { render, now } = await mounted({ version: null, path: '/k.md', text: doc('a', 'B', 'c'), active: true, editing: false, encoding: 'utf-8', kept });
+    await settled(now, (ranges) => expect(ranges?.changed).toEqual([[2, 2]]));
+    expect(kept.lastSeen).toHaveBeenCalledTimes(1);
+    // Leaving the tab: what it shows is seen, at once.
+    await render({ active: false });
+    expect(kept.seen).toHaveBeenLastCalledWith(doc('a', 'B', 'c'));
+  });
+
+  it("with nothing kept, the first look is the baseline and main keeps it", async () => {
+    const kept = { seen: vi.fn(), lastSeen: vi.fn().mockResolvedValue(null), head: vi.fn() };
+    const { now } = await mounted({ version: null, path: '/n.md', text: doc('a'), active: true, editing: false, encoding: 'utf-8', kept });
+    await vi.waitFor(() => expect(kept.seen).toHaveBeenCalledWith(doc('a')));
+    expect(now().ranges).toBeNull();
+  });
+
+  it('compares with the last commit, or says why it cannot (ADR-040)', async () => {
+    const head = vi.fn().mockResolvedValue({ kind: 'text', text: doc('a', 'b') });
+    const kept = { seen: vi.fn(), lastSeen: vi.fn().mockResolvedValue(null), head };
+    const { render, now } = await mounted({ version: 'v1', path: '/h.md', text: doc('a', 'B'), active: true, editing: false, encoding: 'utf-8', kept, compare: 'head' });
+    await settled(now, (ranges) => expect(ranges?.changed).toEqual([[2, 2]]));
+    head.mockResolvedValue({ kind: 'none', reason: 'not-repo' });
+    await render({ text: doc('a', 'C'), version: 'v2' });
+    await vi.waitFor(() => expect(now().headReason).toBe('not-repo'));
+    await settled(now, (ranges) => expect(ranges).toBeNull());
+    await render({ compare: 'look' });
+    expect(now().headReason).toBeNull();
+  });
+
   it('shows no marks on the first look, then marks what changed while the tab stays shown, adding up', async () => {
     const { render, now } = await mounted({ version: null, path: '/a.md', text: doc('a', 'b', 'c'), active: true, editing: false, encoding: 'utf-8' });
     expect(now().ranges).toBeNull();

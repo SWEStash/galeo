@@ -545,8 +545,17 @@ labelled placeholder boxes (`<Callout>` with its props listed).
   the tab, starts again from what is shown. Reading the file in another encoding starts again too.
 - When over half of a document of ten blocks or more changed, nothing is marked and the status bar
   says "Most of this document changed"; a file over 2 M characters says "Too large to mark
-  changes" once it changes. Marks are kept in memory only: quitting, a renderer crash or moving
-  the tab to another window forgets them. See [ADR-030](../decisions/ADR-030-change-marks.md).
+  changes" once it changes. See [ADR-030](../decisions/ADR-030-change-marks.md).
+- (v0.12, #89) What you last saw of each file in a tab is kept per profile, so a restart, a renderer
+  crash or moving the tab to another window keeps the marks, and a change made while galeo was closed
+  is marked when the tab next shows. The first look at a file galeo never showed marks nothing.
+- (v0.12, #89) **Compare with last commit** / **Compare with last look** (palette; the status bar's
+  change count is a menu with both): against `HEAD`, marks show what changed since the last commit,
+  and the status bar says "2 changes since last commit" (or "No changes since last commit"). The tab
+  keeps the choice. Leaving the tab doesn't move that baseline; a new read compares again. Without git,
+  outside a repository, for a file not in the last commit, or over 8 MB, the status bar says why
+  ("Not in a git repository") and nothing is marked. See
+  [ADR-040](../decisions/ADR-040-persistent-change-marks-and-git.md).
 
 ### F21 — Watch a folder (v0.8)
 
@@ -666,6 +675,7 @@ the native menu on the active tab.
 | Split view (v0.2; CSV/TSV v0.3) | Ctrl+\ | Source left, rendered right; edit mode keeps it; Ctrl+U leaves it |
 | Find & replace (v0.2) | Ctrl+H | Edit mode; (v0.11) while reading it turns edit mode on first (ADR-038) |
 | Next / previous change (v0.6) | F7 / Shift+F7 | Change marks (F20); *Clear change marks* is in the palette |
+| Compare with last commit / last look (v0.12) | palette; the status bar's change count | F20, ADR-040 |
 | Add the next match / every match as cursors (v0.2) | Ctrl+D / Ctrl+Shift+L | Edit mode |
 | Add a cursor above / below (v0.2) | Shift+Alt+↑ / Shift+Alt+↓ | Edit mode. Ctrl+Alt+↑/↓ is GNOME's (workspaces); these keys were CodeMirror's copy line up/down, which is left out |
 | Add a cursor / a column of cursors (v0.2) | Ctrl+click / Alt+drag | Edit mode; Esc goes back to one cursor |

@@ -10,6 +10,8 @@ export interface TabViewState {
   ratio?: number;
   /** The reader's table options (ADR-021); absent ones follow the settings. */
   table?: TableOptions;
+  /** Change marks against the last commit instead of the last look (ADR-040). */
+  compare?: 'head';
 }
 
 /** How a tab reads its text as a table: set by the reader, kept with the tab (ADR-021). */

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { pressInMain } from '../helpers/keys';
 import { saveFile } from '../helpers/save';
@@ -367,7 +368,12 @@ test('unsaved text never reaches a state file, while main holds it for a crash',
     const windowsSaved = () => (existsSync(session) ? (JSON.parse(readFileSync(session, 'utf8')) as { windows: unknown[] }).windows.length : 0);
     await expect.poll(windowsSaved, { timeout: 15_000 }).toBe(2);
     const state = path.join(appDirs(home).state, 'profiles', 'default');
-    for (const name of readdirSync(state)) expect(readFileSync(path.join(state, name), 'utf8')).not.toContain('not saved yet');
+    for (const name of readdirSync(state)) {
+      // The text last seen of each file (ADR-040) is what was on disk, gzipped: never the unsaved edits.
+      if (name === 'seen') {
+        for (const record of readdirSync(path.join(state, name))) expect(gunzipSync(readFileSync(path.join(state, name, record))).toString('utf8')).not.toContain('not saved yet');
+      } else expect(readFileSync(path.join(state, name), 'utf8')).not.toContain('not saved yet');
+    }
   } finally {
     killApp(app);
     removeTempHome(home);

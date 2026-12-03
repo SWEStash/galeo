@@ -599,7 +599,7 @@ go first. An unreadable or oversized record is deleted, never parsed further.
 **SR-19 — Running `git` read-only (ADR-040).** Main runs `git` only for *Compare with last commit*: found
 on the absolute entries of `PATH` only, run without a shell, in the file's folder, as
 `git -c core.fsmonitor=false -c protocol.allow=never --no-pager show HEAD:./<file name>`, with
-`GIT_NO_LAZY_FETCH=1`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0` and `GIT_CONFIG_NOSYSTEM=1`, a
+`GIT_NO_LAZY_FETCH=1`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `GIT_CONFIG_NOSYSTEM=1` and `LC_ALL=C`, a
 5-second timeout and an 8 MB output cap. No other git command is run; showing a blob runs no hooks and
 no textconv. No git, not a repository, a file not in `HEAD`, a timeout or the cap each end as a reason
 shown in the status bar, never an error.
