@@ -40,7 +40,9 @@
   [035](decisions/ADR-035-linux-arm64-packages.md) ·
   [036](decisions/ADR-036-rpm-packages-and-dnf-repository.md) ·
   [037](decisions/ADR-037-live-demo-on-the-website.md) ·
-  [038](decisions/ADR-038-ctrl-h-grants-edit-mode.md)
+  [038](decisions/ADR-038-ctrl-h-grants-edit-mode.md) ·
+  [039](decisions/ADR-039-rendered-diffs.md) ·
+  [040](decisions/ADR-040-persistent-change-marks-and-git.md)
 
 This document shows **what exists and how it connects**. The *why* lives in the ADRs; each
 section links the decision it depicts. Diagrams are Mermaid, so they render on GitHub and in
