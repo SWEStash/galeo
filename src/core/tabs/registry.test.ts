@@ -19,6 +19,16 @@ describe('TabRegistry', () => {
     expect(tabs.placeAt(id, 2, { line: 1 })).toBe(false);
   });
 
+  it('lists every file its tabs hold, history and reopenable closed tabs included (ADR-040)', () => {
+    const tabs = new TabRegistry(counterIds());
+    const a = tabs.open('/d/a.md', 1);
+    tabs.navigate(a.id, 1, { path: '/d/b.md', anchor: null });
+    const c = tabs.open('/d/c.md', 1);
+    tabs.open('/d/other.md', 2);
+    tabs.close(c.id, 1);
+    expect(tabs.heldPaths(1).sort()).toEqual(['/d/a.md', '/d/b.md', '/d/c.md']);
+  });
+
   it('opens a document in a window under a fresh opaque id', () => {
     const records = new TabRegistry(counterIds());
     expect(records.open('/d/a.md', 1)).toEqual({ id: 'id-1', path: '/d/a.md' });

@@ -31,6 +31,8 @@ export interface TabStatus {
   tasks?: { done: number; total: number } | null;
   /** What changed since the reader last looked (ADR-030): "3 changes", or why nothing is marked. */
   changes?: string | null;
+  /** The marks compare with the last commit, not the last look (ADR-040): the change count's menu says so. */
+  comparing?: 'head';
   /** While a table shows: its separator choice, the one the reader found (Auto's pick), its header (ADR-021). */
   table?: { separator: SeparatorChoice; found: Separator | null; header: boolean } | null;
   /**
@@ -274,6 +276,7 @@ export function createTabStore(api: TabsApi): TabStore {
         ...(tab.follow ? { follow: tab.follow } : {}),
         ...(tab.ratio ? { ratio: tab.ratio } : {}),
         ...(tab.table ? { table: tab.table } : {}),
+        ...(tab.compare ? { compare: tab.compare } : {}),
       });
     }
     view = { ...view, zooms, widths, crashed };

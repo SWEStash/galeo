@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChosenEncoding, FollowResult, HistoryResult, Recovered } from '../../shared/contracts';
 import type { ImageResult, RefusalReason, SaveResult, TaskToggleResult } from '../../shared/documents';
 import { fileName } from '../../shared/paths';
@@ -179,6 +179,15 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
     [id],
   );
   // A request that fails on the way (the tab closed meanwhile) reads as a write that didn't happen.
+  // Change marks kept across restarts, and against the last commit (ADR-040); failures only cost marks.
+  const keptMarks = useMemo(
+    () => ({
+      seen: (text: string) => void window.galeo.marks.seen(id, text).catch(() => {}),
+      lastSeen: () => window.galeo.marks.lastSeen(id),
+      head: () => window.galeo.marks.head(id),
+    }),
+    [id],
+  );
   const missingLinks = useCallback((): Promise<string[]> => window.galeo.documents.missingLinks(id).catch(() => []), [id]);
   const toggleTask = useCallback(
     (line: number, base: string): Promise<TaskToggleResult> =>
@@ -276,6 +285,7 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
       menuRequest={menuRequest}
       onSave={save}
       onToggleTask={toggleTask}
+      keptMarks={keptMarks}
       onMissingLinks={missingLinks}
       onDirty={dirty}
       onLeaveEdit={leaveEdit}

@@ -247,7 +247,13 @@ A coding agent can show you what it writes as it writes it. Two ways, which work
   marked with an amber bar (blocks in rendered Markdown, lines in the source view), and the status
   bar counts the changes. While you watch a tab, the marks add up. **F7** and **Shift+F7** go to
   the next and previous change; *Clear change marks* in the palette starts again from what is
-  shown. Your own edits are never marked, and nothing is kept after galeo quits.
+  shown. Your own edits are never marked. galeo remembers what you last saw of each file in a tab,
+  so after a restart a change made while it was closed is marked too.
+- **Compare with last commit** (palette, or click the change count in the status bar): for a file
+  in a git repository, the marks show what changed since the last commit instead, and the status
+  bar says "2 changes since last commit". *Compare with last look* goes back. galeo runs the `git`
+  on your `PATH` only to read the committed file, and never fetches anything; without git, or
+  outside a repository, the status bar says so.
 - **Views**: Ctrl+U switches a Markdown, JSON or diff file between rendered (or tree) and source; Alt+Z toggles wrapping;
   logs open in source view, and End follows the end of a growing log. A log line shows its level
   as a badge (ERR, WRN, INF, DBG), its timestamp muted, its level word in the level's colour and

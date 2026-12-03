@@ -74,6 +74,11 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       installProfileLauncher: vi.fn().mockResolvedValue({ ok: true, path: '/home/me/.local/share/applications/galeo-profile-default.desktop' }),
       uninstallProfileLauncher: vi.fn().mockResolvedValue({ removed: [], kept: [] }),
     },
+    marks: {
+      seen: vi.fn().mockResolvedValue(undefined),
+      lastSeen: vi.fn().mockResolvedValue(null),
+      head: vi.fn().mockResolvedValue({ kind: 'none', reason: 'no-git' }),
+    },
     documents: {
       read: vi.fn().mockResolvedValue(documents.content),
       setEncoding: vi.fn().mockResolvedValue(undefined),

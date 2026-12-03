@@ -19,6 +19,8 @@ export interface HistoryEntry {
   ratio?: number;
   /** The reader's table options (ADR-021). */
   table?: TabViewState['table'];
+  /** Change marks against the last commit (ADR-040). */
+  compare?: 'head';
   /**
    * The reader handed this file over (command line, Files, a second launch) or confirmed editing
    * it: Ctrl+E edits it without asking (ADR-015). Main only; never in a snapshot.
@@ -128,7 +130,7 @@ export class TabRegistry {
   snapshot(window: number): TabSnapshot {
     const tabs = (this.order.get(window) ?? []).map((id): TabView => {
       const record = this.records.get(id)!;
-      const { anchor, position, view, follow, ratio, table } = record.entries[record.index]!;
+      const { anchor, position, view, follow, ratio, table, compare } = record.entries[record.index]!;
       return {
         ...recordOf(record),
         ...(record.zoom ? { zoom: record.zoom } : {}),
@@ -140,6 +142,7 @@ export class TabRegistry {
         ...(follow ? { follow } : {}),
         ...(ratio ? { ratio } : {}),
         ...(table ? { table } : {}),
+        ...(compare ? { compare } : {}),
         ...(record.crashed ? { crashed: true as const } : {}),
         ...(record.pinned ? { pinned: true as const } : {}),
       };
@@ -278,6 +281,13 @@ export class TabRegistry {
     return ++this.clock;
   }
 
+  /** Every file the window's tabs hold, open or closed but reopenable, anywhere in their history: what change marks keep (ADR-040). */
+  heldPaths(window: number): string[] {
+    const open = (this.order.get(window) ?? []).flatMap((id) => this.records.get(id)!.entries);
+    const closed = (this.closed.get(window) ?? []).flatMap((tab) => tab.entries);
+    return [...open, ...closed].map((entry) => entry.path);
+  }
+
   /** When the window last closed a tab it can still reopen, or null. */
   closedAt(window: number): number | null {
     return this.closed.get(window)?.at(-1)?.at ?? null;
@@ -399,7 +409,9 @@ export class TabRegistry {
     delete entry.follow;
     delete entry.ratio;
     delete entry.table;
+    delete entry.compare;
     if (state.view) entry.view = state.view;
+    if (state.compare) entry.compare = state.compare;
     if (state.follow) entry.follow = true;
     if (state.ratio) entry.ratio = state.ratio;
     if (state.table) entry.table = { ...state.table };

@@ -123,6 +123,10 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'app.uninstallProfileLauncher': () => ({ removed: [], kept: [] }),
 
     'documents.read': (id) => read(id),
+    // The demo keeps nothing and has no git: marks last only while the page is open.
+    'marks.seen': () => {},
+    'marks.lastSeen': () => null,
+    'marks.head': () => ({ kind: 'none', reason: 'no-git' }),
     'documents.setEncoding': (id, encoding) => {
       if (!tabs.setEncoding(id, WINDOW, encoding)) throw new Error(UNKNOWN_DOCUMENT);
     },

@@ -63,9 +63,10 @@ Option 3 for storage, option 1 for git.
    ago go first.
 2. **When it is written.** Whenever the page sets a baseline (ADR-030 pt 2: first look, leaving the tab,
    *Clear change marks*, a save, the end of edit mode), it also sends the text to main, which writes it
-   off the IPC handler, the newest write for a file winning. When a window closes (ADR-026) and at quit,
-   the page sends the shown tab's text as seen, in the close handshake that already asks about unsaved
-   tabs: the reader saw it. A write that fails is logged and forgotten; marks are never worth an error.
+   off the IPC handler, the newest write for a file winning. While a tab is shown, each text it shows is
+   sent too, a second after it arrives (the reader saw it), so a window closing, a quit or a crash finds
+   it already kept, with no step added to closing a window. A write that fails is logged and forgotten;
+   marks are never worth an error.
 3. **When it is read.** When a tab first shows its text in a window and the page holds no baseline for it,
    the page asks main for the stored one. If there is one for that file, it is the baseline, so a change
    made while galeo was closed, or in another window, is marked. Otherwise the shown text becomes the
@@ -78,7 +79,8 @@ Option 3 for storage, option 1 for git.
    - runs, without a shell, with the file's folder as the working directory:
      `git -c core.fsmonitor=false -c protocol.allow=never --no-pager show HEAD:./<file name>`;
    - with `GIT_NO_LAZY_FETCH=1`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0` and
-     `GIT_CONFIG_NOSYSTEM=1` set, a 5-second timeout and an output cap of 8 MB;
+     `GIT_CONFIG_NOSYSTEM=1` set (and `LC_ALL=C`, so its messages can be read), a 5-second timeout and an
+     output cap of 8 MB;
    - decodes the blob as the tab's own encoding (ADR-013).
    `git show` of a blob runs no hooks and no textconv. `core.fsmonitor=false` stops a repository's config
    from naming a program to run. `protocol.allow=never` and `GIT_NO_LAZY_FETCH` stop a partial clone from

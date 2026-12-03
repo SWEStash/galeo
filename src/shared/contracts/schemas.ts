@@ -61,6 +61,7 @@ export const tabViewState = z.strictObject({
   view: z.enum(['rendered', 'source', 'split']).exactOptional(),
   follow: z.literal(true).exactOptional(),
   ratio: z.number().min(SPLIT_MIN_RATIO).max(SPLIT_MAX_RATIO).exactOptional(),
+  compare: z.literal('head').exactOptional(),
   table: z
     .strictObject({
       separator: separatorChoice.exactOptional(),
@@ -90,6 +91,10 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'documents.save': z.tuple([documentId, z.string().max(READ_MAX_BYTES), version.nullable()]),
   'documents.exportPdf': z.tuple([documentId]),
   'documents.printPdf': z.tuple([z.string().min(1).max(100)]),
+  // A document's text, at most ADR-030's 2 M characters: a longer one gets no marks, and nothing kept (SR-18).
+  'marks.seen': z.tuple([documentId, z.string().max(2_000_000)]),
+  'marks.lastSeen': z.tuple([documentId]),
+  'marks.head': z.tuple([documentId]),
   'diagrams.save': z.tuple([z.enum(['svg', 'png']), z.string().max(200)]),
   // An SVG's text, or a PNG's bytes, at most 20 MiB (DIAGRAM_MAX_BYTES; main checks them against the format).
   'diagrams.write': z.tuple([
