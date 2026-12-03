@@ -6,7 +6,7 @@ import type { FindAllResult } from '../find';
 import type { Platform, WindowCommand } from '../keymap';
 import type { SystemFont } from '../fonts';
 import type { Settings, SettingSource, SettingsNotice, SettingsOverrides } from '../settings';
-import type { ReaderWidth, ScrollAnchor, TabSearchResults, TabSnapshot, TabViewState } from '../tabs';
+import type { Place, ReaderWidth, ScrollAnchor, TabSearchResults, TabSnapshot, TabViewState } from '../tabs';
 import type { QuickOpenResults, QuickOpenStart } from '../quick-open';
 import type { WatchState } from '../watch';
 
@@ -481,7 +481,7 @@ export interface Responses {
 }
 
 /** Main → renderer events, named `<group>.<event>`; the page subscribes with `<group>.on<Event>`. */
-export const EVENTS = ['tabs.changed', 'tabs.demote', 'tabs.stale', 'tabs.dragging', 'documents.editMode', 'documents.spellingMenu', 'documents.confirmClose', 'settings.changed', 'profiles.changed', 'quickOpen.results', 'drops.received', 'watch.changed'] as const;
+export const EVENTS = ['tabs.changed', 'tabs.goTo', 'tabs.demote', 'tabs.stale', 'tabs.dragging', 'documents.editMode', 'documents.spellingMenu', 'documents.confirmClose', 'settings.changed', 'profiles.changed', 'quickOpen.results', 'drops.received', 'watch.changed'] as const;
 
 export type EventName = (typeof EVENTS)[number];
 
@@ -489,6 +489,8 @@ export type EventName = (typeof EVENTS)[number];
 export interface Events {
   /** The window's tabs changed; a snapshot with a higher revision replaces the one before. */
   'tabs.changed': TabSnapshot;
+  /** Show the tab at a line or heading: a file opened as `path:42` or `path#heading` (#88). */
+  'tabs.goTo': { id: string; place: Place };
   /** Hibernate these tabs: drop their rendered content, keep their place (ADR-002). */
   'tabs.demote': string[];
   /** The tab's file changed since the read it shows; read it again. */

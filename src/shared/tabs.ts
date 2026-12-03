@@ -64,6 +64,9 @@ export interface ScrollAnchor {
   fraction: number;
 }
 
+/** Where to land in a file opened as `path:line[:column]` or `path#heading` (#88): a 1-based line, or a link anchor. */
+export type Place = { line: number; column?: number } | { anchor: string };
+
 /** A tab tab search found: the id to show or reopen it by, its file name and its folder (`~/…`). */
 export interface TabHit {
   id: string;

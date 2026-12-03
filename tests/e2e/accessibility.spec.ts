@@ -79,7 +79,7 @@ for (const scheme of SCHEMES) {
       }
     });
 
-    test('the outline and the find bar, with their close buttons (#70)', async () => {
+    test('the outline, the find bar and go to line, with their close buttons (#70, #88)', async () => {
       const { app, window, close } = await launchApp(['--', fixture('basic.md')]);
       try {
         await setScheme(app, scheme);
@@ -91,6 +91,10 @@ for (const scheme of SCHEMES) {
         await expect(shownPanel(window).getByRole('button', { name: 'Close find (Esc)' })).toBeVisible();
         expect(await violations(window, '[data-testid="outline"]'), 'outline').toEqual([]);
         expect(await violations(window, '.find-bar'), 'find bar').toEqual([]);
+        // Go to line takes the find bar's place (#88).
+        await window.keyboard.press('Control+G'); // portable: Ctrl+G is Control on macOS too
+        await expect(shownPanel(window).getByRole('button', { name: 'Close go to line (Esc)' })).toBeVisible();
+        expect(await violations(window, '.find-bar'), 'go to line').toEqual([]);
       } finally {
         await close();
       }

@@ -133,7 +133,14 @@ gh attestation verify galeo_<version>_amd64.deb --repo SWEStash/galeo
   galeo --profile acme plan.md        # the "acme" profile (created on first use)
   galeo --watch reports/              # list what arrives in reports/ (see below)
   galeo -- -odd-name.md               # after --, everything is a file
+  galeo plan.md:42                    # at line 42
+  galeo src/app.ts:42:7               # at line 42, column 7
+  galeo plan.md#next-steps            # at a heading, as a link to it lands
   ```
+
+  A line opens the source view with the caret on it, and the rendered view at the block that holds
+  it. The place works with a running galeo too, and moves a tab that's already open. A file whose
+  name really ends in `:42` opens as itself when it exists.
 
   `galeo` with no files brings the last window used forward (or opens an empty one).
   The `.deb` also installs `gal`, a shorter name for the same command.
@@ -190,6 +197,46 @@ window watches one folder; watching another replaces it.
   with its window after a restart, with the list empty.
 
 galeo reads nothing in the folder until you open a file: the list comes from file names and times.
+
+## Opening an agent's output in galeo
+
+A coding agent can show you what it writes as it writes it. Two ways, which work together:
+
+- **Tell it to.** Add a line like this to the agent's instruction file (`AGENTS.md`, `CLAUDE.md` or
+  the like):
+
+  ```markdown
+  When you want me to read a file, open it with `galeo path/to/file.md:LINE &` (or
+  `galeo file.md#heading &`): it opens in my galeo window, at that place.
+  ```
+
+  The `&` matters: when galeo isn't running yet, the command runs for as long as galeo does.
+- **Open each file it writes**, with a hook. In Claude Code, for example, add to
+  `.claude/settings.json`:
+
+  ```json
+  {
+    "hooks": {
+      "PostToolUse": [
+        {
+          "matcher": "Write|Edit",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "f=$(jq -r '.tool_input.file_path // empty'); [ -n \"$f\" ] && { galeo \"$f\" >/dev/null 2>&1 & }; exit 0"
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+  Each written file opens in a tab, or gets focused if it's open already. A tab you aren't showing
+  gets a dot when the file changes. Other agents that run a command after writing a file can do the
+  same with `galeo FILE &`.
+
+[Watching a folder](#watching-a-folder) lists the files that arrive without opening them.
 
 ## Reading
 
@@ -249,8 +296,9 @@ galeo reads nothing in the folder until you open a file: the list comes from fil
   If the file changed on disk meanwhile, nothing is written: tick again once it shows.
 - **Task progress**: a Markdown plan with task items (`- [ ]`, `- [x]`) shows how many are done in
   the status bar ("7 of 12 tasks"), and the outline shows each heading's own count ("2/5").
-- **Find** (Ctrl+F, starting from the text selected on one line), **outline** (Ctrl+Shift+O); each
-  closes with Esc or its × button. **Zoom** per tab (Ctrl++ or Ctrl+= / Ctrl+- /
+- **Find** (Ctrl+F, starting from the text selected on one line), **go to line** (Ctrl+G, also on
+  macOS), **outline** (Ctrl+Shift+O); each closes with Esc or its × button. Go to line works in the
+  source view, the rendered view (the block holding the line), and the diff and table views. **Zoom** per tab (Ctrl++ or Ctrl+= / Ctrl+- /
   Ctrl+0, or Ctrl and the wheel), and every command by name in the **palette** (Ctrl+Shift+P).
 - **Reader width** per tab: Alt++ or Alt+= widens the reading column of Markdown and `.txt` by
   8 characters, Alt+- narrows it (40 to 200), Alt+0 puts it back to the setting; **Full width** in

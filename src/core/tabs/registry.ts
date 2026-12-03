@@ -1,5 +1,5 @@
 import type { DocumentRecord } from '../../shared/documents';
-import type { ReaderWidth, ScrollAnchor, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
+import type { Place, ReaderWidth, ScrollAnchor, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
 import type { WhatwgEncoding } from '../text/decode';
 import { clamp } from '../../shared/math';
 
@@ -372,6 +372,21 @@ export class TabRegistry {
     const record = this.owned(id, window);
     if (!record) return false;
     record.entries[record.index]!.position = position;
+    return true;
+  }
+
+  /**
+   * Where the tab is to start (`path:42`, `path#heading`; #88): a page that loads after this starts
+   * there; one already showing the tab hears it from main. A line's column is the page's alone.
+   */
+  placeAt(id: string, window: number, place: Place): boolean {
+    const record = this.owned(id, window);
+    if (!record) return false;
+    const entry = record.entries[record.index]!;
+    if ('anchor' in place) {
+      entry.anchor = place.anchor;
+      delete entry.position;
+    } else entry.position = { line: place.line, offset: 0, heading: null, fraction: 0 };
     return true;
   }
 

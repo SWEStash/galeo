@@ -94,6 +94,10 @@ flowchart TD
 - A path that does not exist opens a tab in the *missing* state (so typos are visible, and the tab
   recovers if the file is created — useful when an agent is about to write it).
 - `galeo` with no files: bring the target window forward (or open an empty window).
+- (v0.12, #88) A file named `path:42`, `path:42:7` or `path#heading` opens at that place: the source view
+  with the caret on the line (at the column), the rendered view at the block holding it, a heading as a
+  link to it lands (F11). The place comes off only when the file without it exists and the name as typed
+  doesn't. Forwarded, it moves a tab the window already has.
 - The target window is **not** force-raised (ADR-005): if it is on another workspace, GNOME shows
   a "galeo is ready" notice and the user stays where they are. Its taskbar entry asks for
   attention until the window is focused.
@@ -638,6 +642,7 @@ the native menu on the active tab.
 | Fill in the highlighted path (quick open) | Tab | F8; the row's fill icon with the mouse |
 | Command palette | Ctrl+Shift+P | |
 | Find / next / previous | Ctrl+F / Enter, F3 / Shift+Enter, Shift+F3 | |
+| Go to line… (v0.12) | Ctrl+G (macOS too: Control+G, as Cmd+G is find next) | A field in the find bar's place; source, rendered (the block holding the line), diff and table views |
 | Toggle source view | Ctrl+U | Chrome's view-source key |
 | Toggle wrap | Alt+Z | Source and log views |
 | Toggle outline | Ctrl+Shift+O | |

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TabSnapshot } from '../../shared/tabs';
+import type { Place, TabSnapshot } from '../../shared/tabs';
 import { createTabStore } from './store';
 
 const tab = (id: string) => ({ id, path: `/d/${id}.md` });
@@ -14,6 +14,7 @@ function setup(initial: TabSnapshot) {
   let demote: (ids: string[]) => void = () => {};
   let stale: (id: string) => void = () => {};
   let dragging: (on: boolean) => void = () => {};
+  let goTo: (request: { id: string; place: Place }) => void = () => {};
   const api = {
     dragStart: vi.fn().mockResolvedValue(true),
     dragEnd: vi.fn().mockResolvedValue(undefined),
@@ -46,6 +47,10 @@ function setup(initial: TabSnapshot) {
       stale = listener;
       return () => {};
     }),
+    onGoTo: vi.fn((listener: (request: { id: string; place: Place }) => void) => {
+      goTo = listener;
+      return () => {};
+    }),
   };
   const store = createTabStore(api);
   return {
@@ -55,10 +60,35 @@ function setup(initial: TabSnapshot) {
     demote: (ids: string[]) => demote(ids),
     stale: (id: string) => stale(id),
     dragging: (on: boolean) => dragging(on),
+    goTo: (request: { id: string; place: Place }) => goTo(request),
   };
 }
 
 describe('createTabStore', () => {
+  it("keeps where main asked a tab to go until its document takes it, each ask with a new token (#88)", async () => {
+    const { store, push, goTo } = setup(snapshot(1, ['a'], 'a'));
+    await store.start();
+    const heard = vi.fn();
+    store.subscribe(heard);
+    push(snapshot(2, ['a', 'b'], 'b'));
+    goTo({ id: 'b', place: { line: 42, column: 7 } });
+    expect(heard).toHaveBeenCalled();
+    const first = store.placeOf('b')!;
+    expect(first.place).toEqual({ line: 42, column: 7 });
+    goTo({ id: 'b', place: { anchor: 'top' } });
+    const second = store.placeOf('b')!;
+    expect(second.token).not.toBe(first.token);
+    // A late answer for the first ask leaves the second.
+    store.placeTaken('b', first.token);
+    expect(store.placeOf('b')).toEqual(second);
+    store.placeTaken('b', second.token);
+    expect(store.placeOf('b')).toBeNull();
+    // Gone with its tab.
+    goTo({ id: 'a', place: { line: 1 } });
+    push(snapshot(3, ['b'], 'b'));
+    expect(store.placeOf('a')).toBeNull();
+  });
+
   it("starts from main's tabs, activating the one main last heard of", async () => {
     const { store, api } = setup(snapshot(3, ['a', 'b'], 'b'));
     await store.start();

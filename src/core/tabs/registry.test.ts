@@ -7,6 +7,18 @@ function counterIds() {
 }
 
 describe('TabRegistry', () => {
+  it('starts a tab at a line or a heading asked for on the command line (#88), only in its own window', () => {
+    const tabs = new TabRegistry(counterIds());
+    const { id } = tabs.open('/d/a.md', 1);
+    tabs.setPosition(id, 1, { line: 9, offset: 3, heading: 'x', fraction: 0.4 });
+    expect(tabs.placeAt(id, 1, { line: 42, column: 7 })).toBe(true);
+    expect(tabs.snapshot(1).tabs[0]).toMatchObject({ position: { line: 42, offset: 0, heading: null, fraction: 0 } });
+    expect(tabs.placeAt(id, 1, { anchor: 'next-steps' })).toBe(true);
+    const tab = tabs.snapshot(1).tabs[0]!;
+    expect([tab.anchor, tab.position]).toEqual(['next-steps', undefined]);
+    expect(tabs.placeAt(id, 2, { line: 1 })).toBe(false);
+  });
+
   it('opens a document in a window under a fresh opaque id', () => {
     const records = new TabRegistry(counterIds());
     expect(records.open('/d/a.md', 1)).toEqual({ id: 'id-1', path: '/d/a.md' });
