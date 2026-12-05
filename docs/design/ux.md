@@ -563,6 +563,10 @@ labelled placeholder boxes (`<Callout>` with its props listed).
   one per window, *Stop watching* ends it, and it comes back with the window after a restart.
 - A panel on the right lists the files created or changed there since, newest first: *new* or *changed*,
   the time and the subfolder. Click or Enter opens one (Ctrl+Enter: a new window); *Open all new*.
+- (v0.12, #91, ADR-042) A Markdown entry with task items shows its tasks done of all ("3/5"), kept current.
+  An entry you have opened shows a mark when it changed since you last read it, until you read it again;
+  *Open all changed* opens those as tabs, each on its first change. A screen reader hears "3 of 5 tasks
+  done" and "changed since you read it" with the entry's name.
 - While the panel is closed, a folder button in the title bar shows how many entries aren't opened yet; the
   status bar says "Watching reports/ · 3 new". Ctrl+Shift+D toggles the panel.
 - The full spec, states and limits: [watch-folder.md](watch-folder.md); access rules:
