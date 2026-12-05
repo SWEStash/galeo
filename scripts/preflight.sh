@@ -38,6 +38,7 @@ npm run check:exports
 
 step 'docs references'
 npm run check:docs
+npm run check:guide
 
 step 'dependencies doc'
 npm run check:deps
