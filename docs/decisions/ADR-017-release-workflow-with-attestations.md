@@ -61,7 +61,7 @@ credential is the workflow's `GITHUB_TOKEN`. The manual checks in [Releasing](..
 
 ### Positive
 - Readers can check a package with `sha256sum -c SHA256SUMS` and prove its origin with
-  `gh attestation verify <file> --repo SWEStash/galeo` ([usage guide](../USAGE.md#installation)).
+  `gh attestation verify <file> --repo SWEStash/galeo` ([installation guide](../guide/install.md#checking-a-download)).
 - The packages that ship are the ones `verify:package` checked, built from the tagged commit.
 - SR-10 holds in full again.
 
