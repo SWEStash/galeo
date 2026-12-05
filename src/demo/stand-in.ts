@@ -240,6 +240,7 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'watch.stop': () => {},
     'watch.open': () => {},
     'watch.openAllNew': () => {},
+    'watch.openAllChanged': () => {},
     'watch.state': () => null,
     'watch.panel': () => {},
     'profiles.created': () => null,

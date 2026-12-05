@@ -139,6 +139,12 @@ function useWatchedFolder(say: (message: string) => void) {
       void window.galeo.watch.stop().catch(reportFailure(say, "Watching didn't stop"));
       return true;
     },
+    openAllChanged: () => {
+      if (!watching) return false;
+      if (!state?.entries.some((entry) => entry.unread)) say('No watched file changed since you read it');
+      else void window.galeo.watch.openAllChanged().catch(reportFailure(say, "The changed files couldn't open"));
+      return true;
+    },
     toggleWatchPanel: () => {
       if (!watching) return false;
       toggle();

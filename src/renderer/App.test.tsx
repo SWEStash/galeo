@@ -179,6 +179,7 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       stop: vi.fn().mockResolvedValue(undefined),
       open: vi.fn().mockResolvedValue(undefined),
       openAllNew: vi.fn().mockResolvedValue(undefined),
+      openAllChanged: vi.fn().mockResolvedValue(undefined),
       state: vi.fn().mockResolvedValue(null),
       panel: vi.fn().mockResolvedValue(undefined),
       onChanged: vi.fn((listener: (state: WatchState | null) => void) => {
@@ -1706,7 +1707,7 @@ describe('App: a watched folder (UX F21)', () => {
     status: 'watching',
     polling: false,
     panel: true,
-    entries: [{ id: 'w-1', name: 'review.md', folder: '', kind: 'new', at: 0, opened: false }],
+    entries: [{ id: 'w-1', name: 'review.md', folder: '', kind: 'new', at: 0, opened: false, tasks: null, unread: false }],
     truncated: false,
     ...overrides,
   });

@@ -30,6 +30,7 @@ export const COMMANDS = {
   toggleOutline: { label: 'Toggle outline', group: 'View', runs: 'page' },
   watchFolder: { label: 'Watch folder…', group: 'File', runs: 'page' },
   stopWatching: { label: 'Stop watching', group: 'File', runs: 'page' },
+  openAllChanged: { label: 'Open all changed', group: 'File', runs: 'page' },
   toggleWatchPanel: { label: 'Toggle watched folder', group: 'View', runs: 'page' },
   viewRendered: { label: 'Show rendered view', group: 'View', runs: 'page' },
   viewSource: { label: 'Show source view', group: 'View', runs: 'page' },

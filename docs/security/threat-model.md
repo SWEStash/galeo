@@ -471,7 +471,10 @@ path, never entering symlinked folders, and gives the page entry ids; opening an
 the normal open path, after main checks again that the entry's real path is still inside the folder (one
 written into it could be swapped for a link out of it after the listing). *Open all new* asks main's own
 question before opening more than 20 tabs on one click. The page never sends a path. A watched folder saved
-in the session is validated on load.
+in the session is validated on load. Since v0.12 (ADR-042) main also reads the Markdown entries of the list
+(at most 1 MB each, 4 at a time) and counts their task items in its task worker, with the page's own parse,
+and compares an opened entry's text with its last-seen record (SR-18). Only the counts and a changed flag
+reach the page; nothing read is kept.
 
 **SR-13 — Arguments are data.** The launcher passes file arguments after a `--` separator and as
 absolute paths. The `.desktop` entry uses `%F`. Main parses argv with a strict schema and never

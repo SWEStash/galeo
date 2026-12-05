@@ -164,6 +164,7 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'watch.stop': z.tuple([]),
   'watch.open': z.tuple([documentId, z.boolean()]),
   'watch.openAllNew': z.tuple([]),
+  'watch.openAllChanged': z.tuple([]),
   'watch.state': z.tuple([]),
   'watch.panel': z.tuple([z.boolean()]),
   'profiles.created': z.tuple([]),
