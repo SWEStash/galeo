@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 
-/** What the window's right side shows: the outline or the watched folder, one at a time. */
-type RightPanel = 'outline' | 'watch' | null;
+/** What the window's right side shows: the outline, the watched folder or the notes, one at a time. */
+type RightPanel = 'outline' | 'watch' | 'notes' | null;
 
 const RightPanelContext = createContext<readonly [RightPanel, Dispatch<SetStateAction<RightPanel>>]>([null, () => {}]);
 
@@ -20,3 +20,4 @@ function usePanel(name: Exclude<RightPanel, null>): readonly [open: boolean, set
 
 export const useOutline = () => usePanel('outline');
 export const useWatchPanel = () => usePanel('watch');
+export const useNotesPanel = () => usePanel('notes');

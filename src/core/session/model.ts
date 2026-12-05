@@ -33,9 +33,9 @@ export interface SessionFile {
 }
 
 /**
- * 2 (v0.7): a tab may be pinned. 3 (v0.8): a window may watch a folder. Older files have neither,
- * so they read as they are.
+ * 2 (v0.7): a tab may be pinned. 3 (v0.8): a window may watch a folder. 4 (v0.12): a window may keep its
+ * notes panel open. Older files have none of these, so they read as they are.
  */
-export const SESSION_VERSION = 3;
+export const SESSION_VERSION = 4;
 const asIs = (data: Record<string, unknown>) => data;
-export const SESSION_MIGRATIONS = { 1: asIs, 2: asIs };
+export const SESSION_MIGRATIONS = { 1: asIs, 2: asIs, 3: asIs };

@@ -86,6 +86,12 @@ const BASE = {
   /** Palette and the status bar's change count (ADR-040). */
   compareWithHead: [],
   compareWithLook: [],
+  /** Notes on what you read (ADR-041). */
+  /** Alt+N, as Alt+Z: Ctrl+Alt is the desktop's on Linux, and AltGr on Windows. */
+  addNote: ['Alt+N'],
+  toggleNotes: ['CmdOrCtrl+Shift+N'],
+  copyNotes: [],
+  clearNotes: [],
   expandAll: [],
   collapseAll: [],
   copyJsonPath: [],

@@ -79,6 +79,10 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       lastSeen: vi.fn().mockResolvedValue(null),
       head: vi.fn().mockResolvedValue({ kind: 'none', reason: 'no-git' }),
     },
+    notes: {
+      list: vi.fn().mockResolvedValue([]),
+      save: vi.fn().mockResolvedValue(undefined),
+    },
     documents: {
       read: vi.fn().mockResolvedValue(documents.content),
       setEncoding: vi.fn().mockResolvedValue(undefined),
@@ -134,6 +138,7 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       zoom: vi.fn().mockResolvedValue(undefined),
       width: vi.fn().mockResolvedValue(undefined),
       pin: vi.fn().mockResolvedValue(undefined),
+      notesPanel: vi.fn().mockResolvedValue(undefined),
       menu: vi.fn().mockResolvedValue(null),
       viewState: vi.fn().mockResolvedValue(undefined),
       openSettings: vi.fn().mockResolvedValue('settings-1'),
@@ -1193,7 +1198,7 @@ describe('App', () => {
     const click = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true });
     await act(async () => paragraph.dispatchEvent(click));
     expect(click.defaultPrevented).toBe(true);
-    expect(api.documents.contextMenu).toHaveBeenCalledWith('doc-1', { tree: false, rich: true });
+    expect(api.documents.contextMenu).toHaveBeenCalledWith('doc-1', { tree: false, rich: true, note: true });
   });
 
   it("offers a state's actions: close the tab, or main's file menu", async () => {
@@ -1201,7 +1206,7 @@ describe('App', () => {
     const container = await renderApp();
     const button = (name: string) => vi.waitFor(() => [...container.querySelectorAll('button')].find((each) => each.textContent === name)!);
     await act(async () => (await button('File actions…')).click());
-    expect(api.documents.contextMenu).toHaveBeenCalledWith('doc-1', { tree: false, rich: false });
+    expect(api.documents.contextMenu).toHaveBeenCalledWith('doc-1', { tree: false, rich: false, note: false });
     await act(async () => (await button('Close tab')).click());
     expect(api.tabs.close).toHaveBeenCalledWith('doc-1');
   });

@@ -116,6 +116,11 @@ export function StatusBar({ view, store, say, children }: { view: TabsView; stor
       {status?.table && <TableOptionsMenu className="status-table" options={status.table} onCommand={(command) => dispatcher.run(command)} />}
       {metrics && <span data-testid="status-metrics">{metrics}</span>}
       {tasks && <span data-testid="status-tasks">{tasks}</span>}
+      {status?.notes ? (
+        <button type="button" className="status-notes" data-testid="status-notes" title="Toggle notes (Ctrl+Shift+N)" onClick={() => dispatcher.run('toggleNotes')}>
+          {status.notes === 1 ? '1 note' : `${status.notes} notes`}
+        </button>
+      ) : null}
       {status?.changes && <ChangesMenu note={status.changes} comparing={status.comparing ?? 'look'} onCommand={(command) => dispatcher.run(command)} />}
       {status?.options?.followable && (
         <button type="button" className="status-follow" data-testid="status-follow" aria-pressed={status.follow} title="Follow the end (End)" onClick={() => dispatcher.run('toggleFollow')}>

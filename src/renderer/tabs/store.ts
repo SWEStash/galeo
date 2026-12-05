@@ -31,6 +31,8 @@ export interface TabStatus {
   tasks?: { done: number; total: number } | null;
   /** What changed since the reader last looked (ADR-030): "3 changes", or why nothing is marked. */
   changes?: string | null;
+  /** How many notes the tab's file has (ADR-041): the status bar's count opens the notes panel. */
+  notes?: number;
   /** The marks compare with the last commit, not the last look (ADR-040): the change count's menu says so. */
   comparing?: 'head';
   /** While a table shows: its separator choice, the one the reader found (Auto's pick), its header (ADR-021). */
@@ -48,6 +50,8 @@ export interface TabsView {
   tabs: TabView[];
   /** The tab this window shows; the window decides it and tells main (ADR-002). */
   active: string | null;
+  /** Whether main's latest snapshot has the notes panel open (ADR-041); absent before the first. */
+  notesPanel?: boolean;
   /** Tabs with rendered content: the active one and the warm ones. The rest are hibernated. */
   rendered: ReadonlySet<string>;
   /** How many times main said a tab's file changed; each one reads it again. */
@@ -279,7 +283,7 @@ export function createTabStore(api: TabsApi): TabStore {
         ...(tab.compare ? { compare: tab.compare } : {}),
       });
     }
-    view = { ...view, zooms, widths, crashed };
+    view = { ...view, zooms, widths, crashed, notesPanel: snapshot.notesPanel === true };
     if (wanted && ids.includes(wanted)) {
       const id = wanted;
       wanted = null;

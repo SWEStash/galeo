@@ -20,7 +20,7 @@ import { selectedQueries } from './document/find-seed';
 import { useColorScheme } from './document/theme';
 import { readerWidthStyle } from './document/width';
 import { UnsavedPrompt } from './edit/UnsavedPrompt';
-import { RightPanelProvider, useWatchPanel } from './outline/useOutline';
+import { RightPanelProvider, useNotesPanel, useWatchPanel } from './outline/useOutline';
 import type { PaletteEntry } from './palette/entries';
 import { Palette } from './palette/Palette';
 import { markFirstPaint, markStart } from './perf';
@@ -148,6 +148,25 @@ function useWatchedFolder(say: (message: string) => void) {
   return { state, open, focus, toggle, close };
 }
 
+/**
+ * Whether the notes panel is open, kept in the window's session (ADR-041): main's first snapshot says how
+ * the window was left; each change after it goes back to main.
+ */
+function useKeptNotesPanel(restored: boolean | undefined) {
+  const [open, setOpen] = useNotesPanel();
+  const sent = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (restored === undefined || sent.current !== null) return;
+    sent.current = restored;
+    if (restored) setOpen(true);
+  }, [restored, setOpen]);
+  useEffect(() => {
+    if (sent.current === null || sent.current === open) return;
+    sent.current = open;
+    void window.galeo.tabs.notesPanel(open).catch(logFailure('keeping the notes panel state'));
+  }, [open]);
+}
+
 function reloaded(): boolean {
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   return navigation?.type === 'reload';
@@ -273,6 +292,7 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
   );
   const { landed } = useFileDrops(openQuickOpen, setMessage);
   const watch = useWatchedFolder(setMessage);
+  useKeptNotesPanel(view.notesPanel);
   // Only the slot on the page: the tabs' collection pass draws a copy that is not.
   const [watchSlot, setWatchSlot] = useState<HTMLElement | null>(null);
   const keepWatchSlot = useCallback((node: HTMLDivElement | null) => {

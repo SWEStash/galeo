@@ -20,6 +20,7 @@ type TabChannels =
   | 'tabs.zoom'
   | 'tabs.width'
   | 'tabs.pin'
+  | 'tabs.notesPanel'
   | 'tabs.menu'
   | 'tabs.viewState'
   | 'tabs.close'
@@ -136,6 +137,7 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
     'tabs.pin': ([id, pinned], event) => {
       if (!tabs.setPinned(id, event.sender.id, pinned)) resync(event.sender.id);
     },
+    'tabs.notesPanel': ([open], event) => tabs.setNotesPanel(event.sender.id, open),
     // A choice in a native menu is the reader's own input (the page can't make one): it earns the
     // window a credit, so Reopen and the moves the page runs next work as their shortcuts do.
     'tabs.menu': async ([id], event) => {

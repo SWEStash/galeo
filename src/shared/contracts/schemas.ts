@@ -4,6 +4,7 @@ import { TAB_PANEL_MAX, TAB_PANEL_MIN, type SettingsOverrides } from '../setting
 import { CHOSEN_ENCODINGS, type AnyChannel, type Requests } from './ipc';
 import { READ_MAX_BYTES } from '../documents';
 import { SPLIT_MAX_RATIO, SPLIT_MIN_RATIO } from '../formats';
+import { NOTE_QUOTE_MAX, NOTE_TEXT_MAX, NOTES_MAX, type Note } from '../notes';
 
 /**
  * Argument schemas for every renderer → main channel. Imported by main only (SR-11), and kept out
@@ -71,6 +72,20 @@ export const tabViewState = z.strictObject({
     .exactOptional(),
 });
 
+/** A document's notes, within ADR-041's caps: checked as the page sends them and as main reads them back. */
+export const noteList: ZodType<Note[]> = z
+  .array(
+    z.strictObject({
+      id: z.string().min(1).max(64),
+      line: z.int().min(1),
+      end: z.int().min(1),
+      quote: z.string().max(NOTE_QUOTE_MAX),
+      text: z.string().max(NOTE_TEXT_MAX),
+      at: z.number().nonnegative(),
+    }),
+  )
+  .max(NOTES_MAX);
+
 export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'app.info': z.tuple([]),
   'app.resolveSandboxUnavailable': z.tuple([z.enum(['quit', 'run-unsandboxed'])]),
@@ -87,7 +102,7 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'documents.missingLinks': z.tuple([documentId]),
   'documents.toggleTask': z.tuple([documentId, z.number().int().min(1).max(100_000_000), z.string().min(1).max(256)]),
   'documents.pathMenu': z.tuple([documentId]),
-  'documents.contextMenu': z.tuple([documentId, z.strictObject({ tree: z.boolean(), rich: z.boolean() })]),
+  'documents.contextMenu': z.tuple([documentId, z.strictObject({ tree: z.boolean(), rich: z.boolean(), note: z.boolean().optional() })]),
   'documents.save': z.tuple([documentId, z.string().max(READ_MAX_BYTES), version.nullable()]),
   'documents.exportPdf': z.tuple([documentId]),
   'documents.printPdf': z.tuple([z.string().min(1).max(100)]),
@@ -95,6 +110,8 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'marks.seen': z.tuple([documentId, z.string().max(2_000_000)]),
   'marks.lastSeen': z.tuple([documentId]),
   'marks.head': z.tuple([documentId]),
+  'notes.list': z.tuple([documentId]),
+  'notes.save': z.tuple([documentId, noteList]),
   'diagrams.save': z.tuple([z.enum(['svg', 'png']), z.string().max(200)]),
   // An SVG's text, or a PNG's bytes, at most 20 MiB (DIAGRAM_MAX_BYTES; main checks them against the format).
   'diagrams.write': z.tuple([
@@ -117,6 +134,7 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'tabs.zoom': z.tuple([documentId, zoomLevel]),
   'tabs.width': z.tuple([documentId, readerWidth.nullable()]),
   'tabs.pin': z.tuple([documentId, z.boolean()]),
+  'tabs.notesPanel': z.tuple([z.boolean()]),
   'tabs.menu': z.tuple([documentId]),
   'tabs.viewState': z.tuple([documentId, tabViewState]),
   'tabs.close': z.tuple([documentId]),

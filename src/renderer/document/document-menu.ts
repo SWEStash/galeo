@@ -13,6 +13,7 @@ const COMMANDS: Record<DocumentMenuChoice, Command> = {
   'copy-json-path': 'copyJsonPath',
   'copy-rich': 'copyRichText',
   'export-pdf': 'exportPdf',
+  'add-note': 'addNote',
 };
 
 /**

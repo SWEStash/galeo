@@ -28,6 +28,8 @@ import { NO_MATCHES, type FindResult } from '../../shared/find';
 import type { DiagramExpand, FindRequest } from './requests';
 import { blockElements, measureBlocks, onFrameScroll } from './blocks';
 import { contentWeight } from './content-weight';
+import { clearNotedBlocks, markNotedBlocks } from '../notes/note-blocks';
+import { blockAt, blockTarget, capQuote, linesTarget, rangeTarget, type NoteTarget } from '../notes/note-target';
 
 /** What the rendered view shows: worker HTML (Markdown), reader text (`.txt`), or a JSON tree, a CSV table (of `source`) or a diff named `label`. */
 export type RenderedContent = { html: string } | { text: string } | { tree: TreeModel; label: string } | { table: CsvTable; source: string; label: string; header: boolean } | { diff: DiffModel; label: string };
@@ -106,6 +108,10 @@ export interface DocumentViewProps {
   changes?: ChangedRanges | null;
   /** How many marks the view showing has, or that most of the document changed. */
   onChangeMarks?: ((marks: { count: number; mostChanged: boolean }) => void) | undefined;
+  /** The notes still in the text (ADR-041): their blocks and lines are tinted. */
+  notes?: readonly { id: string; line: number; end: number }[];
+  /** The reader clicked a tinted block: its first source line, to show its note. */
+  onNotedBlock?: ((line: number) => void) | undefined;
   /** Find in whichever view is showing, scroll to anchors, and focus the document area. */
   ref?: Ref<DocumentHandle>;
 }
@@ -187,7 +193,14 @@ export interface DocumentHandle extends Finder {
    * editor's when it has the focus or shows alone, else the rendered view's; null with none.
    */
   selection(): { text: string; line: number | undefined } | null;
+  /**
+   * What *Add note* would be about (ADR-041 pt 6): the selection, else the block at the caret (source)
+   * or the block last clicked (rendered); null with none, or in a view that takes no notes.
+   */
+  noteTarget(): NoteTarget | null;
 }
+
+const NO_NOTES: readonly { id: string; line: number; end: number }[] = [];
 
 /** The source line at the top of the rendered view. */
 function renderedTopLine(host: DocumentHost): number {
@@ -248,6 +261,8 @@ export function DocumentView({
   pendingLine = null,
   changes = null,
   onChangeMarks,
+  notes = NO_NOTES,
+  onNotedBlock,
   onToggleTask,
   onMissingLinks,
   ref,
@@ -271,6 +286,8 @@ export function DocumentView({
   const landed = useRef<{ target: Element; timer: ReturnType<typeof setTimeout> } | null>(null);
   /** The heading a link landed on, and where the view was left: the current heading until the reader scrolls. */
   const landedHeading = useRef<{ id: string; top: number } | null>(null);
+  /** The block the reader last clicked in the rendered view, by its line: what *Add note* is about. */
+  const clickedLine = useRef<number | null>(null);
 
   const inRendered = () => (renderedFinder.current ??= createRenderedFinder(host().article, () => host().renderedScroller));
   /** The finder for the view showing. */
@@ -353,6 +370,32 @@ export function DocumentView({
         const start = range.startContainer;
         const block = (start instanceof Element ? start : start.parentElement)?.closest<HTMLElement>('[data-src-line]');
         return { text: range.toString(), line: block ? Number(block.dataset['srcLine']) : undefined };
+      },
+      noteTarget: () => {
+        const source = host().source;
+        const article = host().article;
+        if (source && (view === 'source' || (view === 'split' && source.view.hasFocus))) {
+          const { state } = source.view;
+          const { from, to } = state.selection.main;
+          const text = (line: number) => state.doc.line(line).text;
+          const first = state.doc.lineAt(from).number;
+          if (from !== to) {
+            const quote = state.sliceDoc(from, to).trim();
+            return quote ? { quote: capQuote(quote), line: first, end: state.doc.lineAt(to).number } : null;
+          }
+          // A Markdown file's rendered blocks say how far the caret's block goes; other text, its line.
+          const block = blockAt(article, first);
+          if (!block) return linesTarget(text, first);
+          const end = Number(block.dataset['srcEnd'] ?? block.dataset['srcLine']);
+          return linesTarget(text, Number(block.dataset['srcLine']), Math.min(end, state.doc.lines));
+        }
+        if (view === 'source' || host().placed || host().diff) return null;
+        const root = host().root as ShadowRoot & { getSelection?: () => Selection | null };
+        const selected = root.getSelection?.() ?? null;
+        const range = selected && selected.rangeCount > 0 ? selected.getRangeAt(0) : null;
+        if (range && !range.collapsed && article.contains(range.commonAncestorContainer)) return rangeTarget(range);
+        const clicked = clickedLine.current === null ? null : blockAt(article, clickedLine.current);
+        return clicked ? blockTarget(clicked) : null;
       },
       replaceSource: (text) => host().source?.setText(text),
       goToLine,
@@ -715,6 +758,26 @@ export function DocumentView({
     };
     article.addEventListener('change', onChange);
     return () => article.removeEventListener('change', onChange);
+  }, []);
+
+  // Notes (ADR-041): their blocks tinted after each render, and their lines in the source.
+  useLayoutEffect(() => {
+    const article = host().article;
+    if (rendered && 'html' in rendered) markNotedBlocks(article, notes);
+    else clearNotedBlocks(article);
+    host().source?.markNotes(notes);
+  }, [rendered, notes, view, sourceReady]);
+  const notedListener = useLatest(onNotedBlock);
+  useEffect(() => {
+    const article = host().article;
+    const onDown = (event: PointerEvent) => {
+      const block = (event.target as Element | null)?.closest?.<HTMLElement>('[data-src-line]');
+      clickedLine.current = block ? Number(block.dataset['srcLine']) : null;
+      const noted = (event.target as Element | null)?.closest?.<HTMLElement>('.galeo-noted');
+      if (noted && event.button === 0) notedListener.current?.(Number(noted.dataset['srcLine']));
+    };
+    article.addEventListener('pointerdown', onDown);
+    return () => article.removeEventListener('pointerdown', onDown);
   }, []);
 
   // Change marks (ADR-030): on the rendered blocks after each render, and on the source's lines.

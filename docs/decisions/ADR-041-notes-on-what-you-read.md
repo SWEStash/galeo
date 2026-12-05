@@ -59,7 +59,7 @@ Storage option 2, finding option 2.
    shows and hides it, and the window's session keeps whether it is open. A noted block is tinted, with
    `aria-description="has a note"`. Choosing a note scrolls to its block, and choosing a tinted block's
    marker shows its note.
-6. **Adding.** *Add note* (palette, Ctrl+Alt+N, the document's context menu) notes the selection, or the
+6. **Adding.** *Add note* (palette, Alt+N, the document's context menu) notes the selection, or the
    block at the caret (source view) or under the last click (rendered view). It opens the panel with the
    note's field focused. Enter on its own saves, Shift+Enter adds a line, and Esc cancels. Both the rendered
    and the source views take notes; the JSON tree, the table and logs don't.
@@ -94,3 +94,11 @@ Storage option 2, finding option 2.
   sidecar file, comments in the Markdown): that's a new decision, as it writes beside the user's files.
 - Notes on the JSON tree, the table or logs.
 - The owner wants several right-side panels open at once.
+
+## Amendments
+
+- 2026-12-05, while building it: *Add note* is **Alt+N**, not Ctrl+Alt+N. galeo leaves Ctrl+Alt to the
+  desktop on Linux (UX §5, checked by the keymap's tests), and on Windows Ctrl+Alt is AltGr, which types
+  characters. Alt+N follows Alt+Z (wrap).
+- 2026-12-05: noted blocks carry no marker of their own inside the document. With the panel open, clicking a
+  tinted block marks its note in the panel and scrolls the panel to it.

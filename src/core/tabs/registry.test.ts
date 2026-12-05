@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TabRegistry } from './registry';
 
 function counterIds() {
@@ -407,6 +407,25 @@ describe('TabRegistry', () => {
     expect(next.snapshot(7).active).toBe(restored[1]!.id);
     expect(next.back(restored[0]!.id, 7)).toEqual({ path: '/d/a.md', anchor: null });
     expect(next.encoding(restored[1]!.id, 7)).toBe('windows-1252');
+  });
+
+  it("keeps a window's notes panel open in its snapshot and session, and restores it (ADR-041)", () => {
+    const changed = vi.fn();
+    const tabs = new TabRegistry(counterIds(), changed);
+    tabs.open('/d/a.md', 1);
+    tabs.setNotesPanel(1, true);
+    expect(changed).toHaveBeenLastCalledWith(1);
+    expect(tabs.snapshot(1).notesPanel).toBe(true);
+    const saved = tabs.exportWindow(1);
+    expect(saved.notesPanel).toBe(true);
+    const next = new TabRegistry(counterIds());
+    next.restoreWindow(4, saved);
+    expect(next.snapshot(4).notesPanel).toBe(true);
+    next.setNotesPanel(4, false);
+    expect(next.exportWindow(4)).not.toHaveProperty('notesPanel');
+    next.setNotesPanel(4, true);
+    next.closeWindow(4);
+    expect(next.snapshot(4)).not.toHaveProperty('notesPanel');
   });
 
   it('shows each tab its zoom and last position in snapshots', () => {

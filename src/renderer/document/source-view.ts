@@ -24,7 +24,7 @@ import { sourceOutline } from './source-outline';
 import { clamp, clamp01 } from '../../shared/math';
 import type { FindResult } from '../../shared/find';
 import { sourceHighlight, sourceTheme } from './source-theme';
-import { changeLines, markLines } from './change-lines';
+import { changeLines, markLines, markNotedLines } from './change-lines';
 import type { ChangedRanges } from './change-ranges';
 import { indentUnitOf } from './indent';
 import { flipTaskBox } from '../../shared/markdown/task-box';
@@ -96,6 +96,8 @@ export interface SourceView {
   toggleTask(line: number): boolean;
   /** Marks the lines changed since the reader last looked (ADR-030; null: none); returns them, for F7. */
   markChanges(ranges: ChangedRanges | null): number[];
+  /** Tints the lines that have a note (ADR-041). */
+  markNotes(ranges: readonly { line: number; end: number }[]): void;
   destroy(): void;
 }
 
@@ -460,6 +462,9 @@ export function createSourceView(options: {
     },
     markChanges(ranges) {
       return markLines(view, ranges);
+    },
+    markNotes(ranges) {
+      markNotedLines(view, ranges);
     },
     destroy() {
       open = false;

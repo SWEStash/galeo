@@ -608,7 +608,7 @@ undo the reader's own edits, so there is one kind of group.
 Decided with a clickable prototype (#90, owner, 2026-12-03): a notes panel on the right, shown and hidden
 at will, with noted blocks tinted in the document. Storage and following the file: ADR-041.
 
-- **Adding.** *Add note* (Ctrl+Alt+N, the palette, the document's right-click menu) notes the selection, or
+- **Adding.** *Add note* (Alt+N, the palette, the document's right-click menu) notes the selection, or
   the block at the caret (source view) or under the last click (rendered view). The panel opens with the new
   note's field focused: Enter saves, Shift+Enter adds a line, Esc cancels. Rendered and source views take
   notes; the JSON tree, the table and logs don't.
@@ -617,14 +617,18 @@ at will, with noted blocks tinted in the document. Storage and following the fil
   *Clear notes* sit at its top. It shares the right side with the outline and the watch panel, one at a
   time, and the window keeps whether it is open.
 - **In the document** a noted block is tinted, and a screen reader hears "has a note". Choosing a note in the
-  panel scrolls to its block.
+  panel scrolls to its block; with the panel open, clicking a tinted block marks its note in the panel.
 - **Copy notes** puts the tab's notes on the clipboard as Markdown: "Notes on `<path>`", then a numbered
   item per note with its line, the quoted text as a quote, and the note. The status bar says "Copied 3 notes".
 - **Following the file.** Notes survive a restart. When the file changes, a note stays with its text, moves to
   it if the text moved, and otherwise shows "Text no longer in the file" in the panel. It is then untinted,
   and copied with that remark.
 - **Keyboard and screen readers.** The panel is a list: ↑/↓ move between notes, Enter goes to the note's block,
-  E edits it and Delete removes it. Each item reads "Note on line 6: <note>".
+  E edits it and Delete removes it. Each item reads "Note on line 6: <note>". *Clear notes* asks with a
+  second press ("Clear 3 notes?").
+- **Status line.** "Copied 3 notes", "Cleared the notes"; *Add note* with nothing to note says "Select
+  text or click a block, then add a note", and in a JSON tree, a table or a diff, "Notes work in the
+  rendered and source views".
 
 ## 4. States
 
@@ -674,7 +678,7 @@ the native menu on the active tab.
 | Fill in the highlighted path (quick open) | Tab | F8; the row's fill icon with the mouse |
 | Command palette | Ctrl+Shift+P | |
 | Find / next / previous | Ctrl+F / Enter, F3 / Shift+Enter, Shift+F3 | |
-| Add note / Toggle notes / Copy notes (v0.12) | Ctrl+Alt+N / Ctrl+Shift+N / palette | F23, ADR-041 |
+| Add note / Toggle notes / Copy notes (v0.12) | Alt+N / Ctrl+Shift+N / palette | F23, ADR-041; Alt+N as Alt+Z, since Ctrl+Alt is the desktop's on Linux and AltGr on Windows |
 | Go to line… (v0.12) | Ctrl+G (macOS too: Control+G, as Cmd+G is find next) | A field in the find bar's place; source, rendered (the block holding the line), diff and table views |
 | Toggle source view | Ctrl+U | Chrome's view-source key |
 | Toggle wrap | Alt+Z | Source and log views |

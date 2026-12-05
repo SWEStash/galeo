@@ -15,6 +15,7 @@ import type { EditRequest } from '../document/requests';
 import type { DocumentMenuContext } from '../../shared/contracts/ipc';
 import { showDocumentMenu } from '../document/document-menu';
 import { useDispatcher } from '../commands/useCommands';
+import type { Note } from '../../shared/notes';
 
 const REFUSALS: Record<RefusalReason, string> = {
   'not-in-document': "This link can't be opened",
@@ -188,6 +189,13 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
     }),
     [id],
   );
+  const keptNotes = useMemo(
+    () => ({
+      list: () => window.galeo.notes.list(id),
+      save: (notes: Note[]) => window.galeo.notes.save(id, notes),
+    }),
+    [id],
+  );
   const missingLinks = useCallback((): Promise<string[]> => window.galeo.documents.missingLinks(id).catch(() => []), [id]);
   const toggleTask = useCallback(
     (line: number, base: string): Promise<TaskToggleResult> =>
@@ -286,6 +294,7 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
       onSave={save}
       onToggleTask={toggleTask}
       keptMarks={keptMarks}
+      keptNotes={keptNotes}
       onMissingLinks={missingLinks}
       onDirty={dirty}
       onLeaveEdit={leaveEdit}

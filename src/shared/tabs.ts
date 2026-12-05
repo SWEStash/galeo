@@ -53,6 +53,8 @@ export interface TabSnapshot {
   /** The tab the window last reported active, if it's still open. */
   active: string | null;
   tabs: TabView[];
+  /** The window's notes panel is open (ADR-041), as its session had it. */
+  notesPanel?: true;
 }
 
 /**

@@ -24,6 +24,7 @@ import { openFiles, spelledAsOpen } from '../core/routing/open-files';
 import { resolvePlaces } from '../core/routing/place';
 import { gitHead } from './adapters/git-head';
 import { marksHandlers } from './marks/handlers';
+import { notesHandlers } from './notes/handlers';
 import { editToggle, replaceKey } from '../core/documents/edit-toggle';
 import { route, type Route, type RouteRequest, type RouteWorld } from '../core/routing/router';
 import type { SessionFile, WindowBounds, WindowWatch } from '../core/session/model';
@@ -1016,6 +1017,7 @@ function start(initialMode: StartupMode): void {
           paste: (windowId) => webContents.fromId(windowId)?.paste(),
         }),
         ...marksHandlers({ records: documents, store: (windowId) => profileOf(windowId)?.seen ?? null, head: gitHead(), decode: decodeWithPlatform }),
+        ...notesHandlers({ records: documents, store: (windowId) => profileOf(windowId)?.notes ?? null }),
         ...tabHandlers({
           tabs: documents,
           warm,
