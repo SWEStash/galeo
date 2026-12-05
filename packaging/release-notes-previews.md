@@ -8,4 +8,4 @@ by CI, but unsigned and unsupported. Only the Linux packages are official.
 - **Windows**: SmartScreen warns about an unknown publisher; choose **More info → Run anyway**.
 
 Installing, *Open With* and the `galeo` command on each system:
-[the installation guide](https://github.com/SWEStash/galeo/blob/main/docs/guide/install.md#macos-and-windows-previews).
+[the installation guide](https://swestash.github.io/galeo/docs/install.html#macos-and-windows-previews).
