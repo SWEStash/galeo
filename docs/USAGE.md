@@ -459,9 +459,10 @@ window* and *Move tab to window…*. The Settings tab stays in its window.
 
 A profile is a separate set of windows, session, recent files and settings, for example one per
 client or project. The profile chip at the left of the tab bar (Ctrl+Shift+M) lists them and
-creates, renames, recolours or deletes them. `galeo --profile NAME` creates a profile on first use,
-with an Undo. The `default` profile can't be deleted; deleting another removes its session and
-settings, never your files. Settings → **Profile launcher** gives a profile its own way in, which
+creates, renames, recolours or deletes them. Picking another profile there from a window with no
+tabs and no watched folder closes that window once the other profile's window shows.
+`galeo --profile NAME` creates a profile on first use, with an Undo. The `default` profile can't be
+deleted; deleting another removes its session and settings, never your files. Settings → **Profile launcher** gives a profile its own way in, which
 opens galeo straight in that profile:
 
 - On Linux, *Add to applications* adds "galeo · <profile>" to your applications.
