@@ -294,5 +294,6 @@ requirements are in [`docs/security/threat-model.md`](security/threat-model.md),
 - [ ] No new dependency without a `docs/dependencies.md` entry
 - [ ] Relevant SR-xx requirements still hold. Nothing loosens `webPreferences`, the CSP or the
       network guard
-- [ ] Docs updated if behaviour or commands changed
+- [ ] Docs updated if behaviour or commands changed: what a user sees goes in the [user guide](guide/README.md),
+      and a new shortcut on its keyboard page (a test checks it against the keymap)
 - [ ] Commit messages are Conventional Commits
