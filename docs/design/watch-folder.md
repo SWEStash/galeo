@@ -3,7 +3,9 @@
 galeo watches one folder per window and lists the files created or changed there, so the reports an agent or a
 build writes can be opened as they arrive. It lists and opens on request; it is not a file browser or a vault
 (PRD Non-Goals). Issue [#49](https://github.com/SWEStash/galeo/issues/49); access rules in
-[ADR-034](../decisions/ADR-034-watching-a-folder.md).
+[ADR-034](../decisions/ADR-034-watching-a-folder.md). Since v0.12 (issue
+[#91](https://github.com/SWEStash/galeo/issues/91)), Markdown entries also show their task counts and whether
+they changed since the reader last read them ([ADR-042](../decisions/ADR-042-task-counts-and-changes-in-the-watch-panel.md)).
 
 The owner picked the direction from a clickable prototype (2026-11-07): **a panel on the right**, like the
 Outline, **plus a count on a title-bar button** while the panel is closed. A watched folder **comes back after a
@@ -37,7 +39,12 @@ palette: Watch folder… ─→ folder picker ─→ [Watching: panel opens, emp
      button.
    - The list, newest first: a mark (green *new*, amber *changed*, an outline once opened), the file name, *new
      · 14:12* or *changed · 14:15*, and the folder inside the watched one (`reviews/`, or `./`).
-   - Footer: *Open all new* (opens each unopened file as a tab, oldest first; asks first past 20) and *Stop watching*.
+   - After a Markdown entry's name: its tasks done of all (*3/5*), when it has task items; and *changed since
+     read* when the reader has read the file before (a tab showed it, so it has a last-seen record) and its
+     text differs from that record.
+   - Footer: *Open all new* (opens each unopened file as a tab, oldest first; asks first past 20), *Open all
+     changed* (each entry changed since read: a new tab lands on its first changed line, an open tab is shown;
+     asks first past 20; disabled when there are none) and *Stop watching*.
 4. **States**:
    - Empty (just started, nothing yet): "Nothing new yet. Files created or changed in this folder show up here
      as they arrive."
@@ -50,7 +57,11 @@ palette: Watch folder… ─→ folder picker ─→ [Watching: panel opens, emp
 5. **Interactions**:
    - Click or Enter opens; Ctrl+Enter or a middle click opens in a new window, as quick open does.
    - ↑/↓ move between entries; the list is a listbox, each entry read as "review-auth.md, new, 14:12, in
-     reviews".
+     reviews", or with facts "plan.md, changed, opened, 3 of 5 tasks done, changed since you read it, 14:15, in
+     the folder itself".
+   - Counts and the changed state follow the file: they are worked out again when it changes, and the changed
+     state clears once a tab has shown the new text (its record is written). A file over 1 MB, or one not read
+     within a second, shows no count.
    - An opened entry stays, marked opened; a later change marks it *changed* again. A changed file that is open
      in a tab reloads there as usual (live reload), and its entry is marked opened.
    - The panel sits on the right in both tab layouts. The Outline panel shares the right side: opening one
@@ -94,4 +105,5 @@ palette: Watch folder… ─→ folder picker ─→ [Watching: panel opens, emp
 
 - The panel is a landmark ("Watched folder"); new entries are announced politely ("review-auth.md, new"), at
   most one announcement per second.
-- Marks are never the only signal: each entry says *new*, *changed* or *opened* in text.
+- Marks are never the only signal: each entry says *new*, *changed* or *opened* in text, and its task count and
+  changed state are in its name ("3 of 5 tasks done", "changed since you read it").

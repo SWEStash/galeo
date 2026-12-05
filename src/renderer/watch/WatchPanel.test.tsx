@@ -5,7 +5,7 @@ import type { WatchEntry, WatchState } from '../../shared/watch';
 import { WatchPanel } from './WatchPanel';
 
 let root: Root | undefined;
-const api = { open: vi.fn(), openAllNew: vi.fn(), stop: vi.fn() };
+const api = { open: vi.fn(), openAllNew: vi.fn(), openAllChanged: vi.fn(), stop: vi.fn() };
 
 beforeEach(() => {
   for (const mock of Object.values(api)) mock.mockReset().mockResolvedValue(undefined);
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const entry = (id: string, overrides: Partial<WatchEntry> = {}): WatchEntry => ({ id, name: `${id}.md`, folder: '', kind: 'new', at: Date.UTC(2026, 10, 8, 14, 12), opened: false, ...overrides });
+const entry = (id: string, overrides: Partial<WatchEntry> = {}): WatchEntry => ({ id, name: `${id}.md`, folder: '', kind: 'new', at: Date.UTC(2026, 10, 8, 14, 12), opened: false, tasks: null, unread: false, ...overrides });
 const state = (overrides: Partial<WatchState> = {}): WatchState => ({ shown: '~/acme/reports', name: 'reports', status: 'watching', polling: false, panel: true, entries: [], truncated: false, ...overrides });
 
 async function render(props: Partial<Parameters<typeof WatchPanel>[0]> = {}) {
@@ -59,6 +59,26 @@ describe('WatchPanel (UX F21)', () => {
     expect(second!.textContent).toContain('./');
     expect(second!.dataset['opened']).toBe('true');
     expect(container.querySelector('[role="listbox"]')!.getAttribute('aria-label')).toBe('Files in the watched folder');
+  });
+
+  it("shows a task list's progress and a change since read, and says both (ADR-042)", async () => {
+    const entries = [entry('plan', { kind: 'changed', opened: true, tasks: { done: 3, total: 5 }, unread: true }), entry('notes')];
+    const { container } = await render({ state: state({ entries }) });
+    const [plan, notes] = options(container);
+    expect(plan!.getAttribute('aria-label')).toMatch(/^plan\.md, changed, opened, 3 of 5 tasks done, changed since you read it, \d/);
+    expect(plan!.querySelector('[data-testid="watch-tasks"]')!.textContent).toBe('3/5');
+    expect(plan!.querySelector('[data-testid="watch-unread"]')).not.toBeNull();
+    expect(notes!.querySelector('[data-testid="watch-tasks"]')).toBeNull();
+    expect(notes!.querySelector('[data-testid="watch-unread"]')).toBeNull();
+    const openChanged = container.querySelector<HTMLButtonElement>('[data-testid="watch-open-changed"]')!;
+    expect(openChanged.disabled).toBe(false);
+    await act(async () => openChanged.click());
+    expect(api.openAllChanged).toHaveBeenCalled();
+  });
+
+  it('offers Open all changed only when an entry changed since read', async () => {
+    const { container } = await render({ state: state({ entries: [entry('a', { opened: true })] }) });
+    expect(container.querySelector<HTMLButtonElement>('[data-testid="watch-open-changed"]')!.disabled).toBe(true);
   });
 
   it('opens with Enter, in a new window with Ctrl+Enter or a middle click', async () => {

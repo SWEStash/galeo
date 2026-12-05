@@ -4,6 +4,7 @@ import { SelectionGrants } from '../../../src/core/documents/selections';
 import { FolderWatches } from '../../../src/core/watch/watches';
 import type { WindowIpcEvent } from '../../../src/main/ipc/register';
 import { watchHandlers } from '../../../src/main/watch/handlers';
+import { extractReferences } from '../../../src/shared/markdown/references';
 import type { WatchState } from '../../../src/shared/watch';
 import { FakeClock, FakeFileSystem, FakeFileWatcher } from '../../helpers/fakes';
 
@@ -22,6 +23,8 @@ function setup(answer: string | null = '/home/me/reports', confirm = true) {
   const sent: [number, WatchState | null][] = [];
   const times: number[] = [];
   const changed: number[] = [];
+  /** What the reader last saw of each file (ADR-040). */
+  const seen = new Map<string, string>();
   const watches = new FolderWatches({
     fs,
     watcher,
@@ -35,9 +38,18 @@ function setup(answer: string | null = '/home/me/reports', confirm = true) {
       times.push(clock.now());
     },
     changed: (window) => void changed.push(window),
+    facts: {
+      read: async (path) => new TextDecoder().decode(await fs.readFile(path, { maxBytes: 1024 * 1024 })),
+      count: async (text, format) => {
+        const found = extractReferences(text, format);
+        return { done: found.done, total: found.tasks.length };
+      },
+      lastSeen: async (_window, path) => seen.get(path) ?? null,
+    },
   });
   const input = new InputCredits(() => 0);
   const opened: [number, readonly string[], boolean][] = [];
+  const placed: [number, { path: string; line: number | null }[]][] = [];
   const asked: number[] = [];
   const confirmed: [number, number][] = [];
   const handlers = watchHandlers({
@@ -56,10 +68,11 @@ function setup(answer: string | null = '/home/me/reports', confirm = true) {
       tabs.set(window, [...(tabs.get(window) ?? []), ...paths]);
       watches.tabsChanged(window);
     },
+    openAt: (window, files) => void placed.push([window, files]),
   });
   /** A file arrives in the watched folder, and the panel's next update goes out. */
-  const arrive = async (path: string) => {
-    fs.write(path, 'x');
+  const arrive = async (path: string, text = 'x') => {
+    fs.write(path, text);
     const slash = path.lastIndexOf('/');
     watcher.emitFolder(path.slice(0, slash), { kind: 'entry', name: path.slice(slash + 1) });
     clock.advance(300);
@@ -67,7 +80,13 @@ function setup(answer: string | null = '/home/me/reports', confirm = true) {
     clock.advance(300);
   };
   const last = () => sent.at(-1)![1];
-  return { handlers, watches, input, opened, asked, confirmed, sent, times, changed, arrive, last, tabs, watcher, clock, fs };
+  /** Entry facts are read after an update goes out (ADR-042): the next update carries them. */
+  const settle = async () => {
+    await flush();
+    clock.advance(300);
+    await flush();
+  };
+  return { handlers, watches, input, opened, placed, seen, settle, asked, confirmed, sent, times, changed, arrive, last, tabs, watcher, clock, fs };
 }
 
 describe('watchHandlers (ADR-034)', () => {
@@ -230,5 +249,52 @@ describe('watchHandlers (ADR-034)', () => {
     clock.advance(1_000);
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(250);
     expect(times.length).toBeLessThanOrEqual(1 + Math.ceil(2_000 / 250));
+  });
+
+  it('counts a Markdown entry\'s tasks as the page does, and follows edits on disk (ADR-042)', async () => {
+    const { handlers, input, arrive, last, settle } = setup();
+    input.received(1);
+    await handlers['watch.choose']([], from(1));
+    await arrive('/home/me/reports/plan.md', '- [x] one\n- [ ] two\n\n```\n- [ ] in code\n```\n');
+    await arrive('/home/me/reports/notes.txt', '- [ ] not Markdown');
+    await settle();
+    expect(last()!.entries.find((entry) => entry.name === 'plan.md')).toMatchObject({ tasks: { done: 1, total: 2 }, unread: false });
+    expect(last()!.entries.find((entry) => entry.name === 'notes.txt')).toMatchObject({ tasks: null });
+    await arrive('/home/me/reports/plan.md', '- [x] one\n- [x] two\n');
+    await settle();
+    expect(last()!.entries.find((entry) => entry.name === 'plan.md')!.tasks).toEqual({ done: 2, total: 2 });
+  });
+
+  it('marks an opened entry changed since read until the reader sees its text, and opens those at their first change', async () => {
+    const { handlers, input, arrive, last, seen, watches, tabs, placed, settle } = setup();
+    input.received(1);
+    await handlers['watch.choose']([], from(1));
+    tabs.set(1, ['/home/me/reports/plan.md']);
+    seen.set('/home/me/reports/plan.md', 'one\ntwo\n');
+    await arrive('/home/me/reports/plan.md', 'one\nTWO\n');
+    await settle();
+    expect(last()!.entries[0]).toMatchObject({ name: 'plan.md', opened: true, unread: true });
+
+    input.received(1);
+    await handlers['watch.openAllChanged']([], from(1));
+    expect(placed).toEqual([[1, [{ path: '/home/me/reports/plan.md', line: 2 }]]]);
+
+    seen.set('/home/me/reports/plan.md', 'one\nTWO\n');
+    watches.seenChanged('/home/me/reports/plan.md');
+    await settle();
+    expect(last()!.entries[0]).toMatchObject({ unread: false });
+    input.received(1);
+    await handlers['watch.openAllChanged']([], from(1));
+    expect(placed).toHaveLength(1);
+  });
+
+  it('marks an entry read before changed since read even with its tab closed, a change having made it unopened', async () => {
+    const { handlers, input, last, seen, settle, arrive } = setup();
+    input.received(1);
+    await handlers['watch.choose']([], from(1));
+    seen.set('/home/me/reports/old.md', 'before');
+    await arrive('/home/me/reports/old.md', 'after');
+    await settle();
+    expect(last()!.entries[0]).toMatchObject({ name: 'old.md', opened: false, unread: true });
   });
 });
