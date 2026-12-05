@@ -12,6 +12,7 @@ import { searchTabs } from '../core/tabs/search';
 import type { Decode } from '../core/text/decode';
 import { buildApi, type Subscribe } from '../shared/contracts/api';
 import type { Channel, EventName, Events, GaleoApi, Requests, Responses, StartInfo } from '../shared/contracts/ipc';
+import type { Note } from '../shared/notes';
 import { UNKNOWN_DOCUMENT } from '../shared/documents';
 import { findInTextTask } from '../shared/find';
 import { workerFormat } from '../shared/formats';
@@ -114,6 +115,7 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     return content;
   };
 
+  const notes = new Map<string, Note[]>();
   const handlers: Handlers = {
     'app.info': () => ({ ...START, crashLoop: false }),
     'app.resolveSandboxUnavailable': () => {},
@@ -127,6 +129,9 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'marks.seen': () => {},
     'marks.lastSeen': () => null,
     'marks.head': () => ({ kind: 'none', reason: 'no-git' }),
+    // Notes last only while the page is open.
+    'notes.list': (id) => notes.get(id) ?? [],
+    'notes.save': (id, list) => void notes.set(id, list),
     'documents.setEncoding': (id, encoding) => {
       if (!tabs.setEncoding(id, WINDOW, encoding)) throw new Error(UNKNOWN_DOCUMENT);
     },
@@ -180,6 +185,7 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'tabs.zoom': (id, zoom) => void tabs.setZoom(id, WINDOW, zoom),
     'tabs.width': (id, width) => void tabs.setWidth(id, WINDOW, width),
     'tabs.pin': (id, pinned) => void tabs.setPinned(id, WINDOW, pinned),
+    'tabs.notesPanel': (open) => tabs.setNotesPanel(WINDOW, open),
     'tabs.menu': () => null,
     'tabs.close': (id) => {
       if (tabs.close(id, WINDOW)) grants.revoke(id, WINDOW);

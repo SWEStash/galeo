@@ -4,6 +4,8 @@ import type { ChangedRanges } from './change-ranges';
 const CHANGED = 'galeo-changed';
 const REMOVED_BEFORE = 'galeo-removed-before';
 const REMOVED_AFTER = 'galeo-removed-after';
+/** A block with a note on it (ADR-041); marked by note-blocks.ts. */
+export const NOTED = 'galeo-noted';
 /** Below this many blocks, a document mostly changed is still worth marking block by block. */
 const MOST_CHANGED_MIN_BLOCKS = 10;
 
@@ -50,14 +52,10 @@ export function markBlocks(article: HTMLElement, ranges: ChangedRanges): { marks
 
   const marks = blocks.filter((block) => changed.has(block) || before.has(block) || after.has(block));
   for (const block of marks) {
-    const words = [];
-    if (changed.has(block)) words.push('changed');
-    if (before.has(block)) words.push('text removed before this');
-    if (after.has(block)) words.push('text removed after this');
     block.classList.toggle(CHANGED, changed.has(block));
     block.classList.toggle(REMOVED_BEFORE, before.has(block));
     block.classList.toggle(REMOVED_AFTER, after.has(block));
-    block.setAttribute('aria-description', words.join(', '));
+    describeBlock(block);
   }
   return { marks, mostChanged: false };
 }
@@ -65,6 +63,20 @@ export function markBlocks(article: HTMLElement, ranges: ChangedRanges): { marks
 export function clearBlockMarks(article: HTMLElement): void {
   for (const block of article.querySelectorAll<HTMLElement>(`.${CHANGED}, .${REMOVED_BEFORE}, .${REMOVED_AFTER}`)) {
     block.classList.remove(CHANGED, REMOVED_BEFORE, REMOVED_AFTER);
-    block.removeAttribute('aria-description');
+    describeBlock(block);
   }
+}
+
+const WORDS: [string, string][] = [
+  [CHANGED, 'changed'],
+  [REMOVED_BEFORE, 'text removed before this'],
+  [REMOVED_AFTER, 'text removed after this'],
+  [NOTED, 'has a note'],
+];
+
+/** What a screen reader hears of a block's marks, change marks and notes alike; none, nothing. */
+export function describeBlock(block: HTMLElement): void {
+  const words = WORDS.filter(([mark]) => block.classList.contains(mark)).map(([, words]) => words);
+  if (words.length) block.setAttribute('aria-description', words.join(', '));
+  else block.removeAttribute('aria-description');
 }

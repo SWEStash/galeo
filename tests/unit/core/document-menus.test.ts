@@ -99,6 +99,12 @@ describe('DocumentMenus.document (UX F11)', () => {
     expect(labels(shown).slice(5, 8)).toEqual(['Copy as rich text', 'Export to PDF…', 'Open with default app']);
   });
 
+  it('offers Add note where the view takes notes, handing it back to the page', async () => {
+    const { menus, shown, id } = setup('add-note');
+    expect(await menus.document(id, 1, { tree: false, rich: true, note: true })).toBe('add-note');
+    expect(labels(shown).slice(5, 9)).toEqual(['Copy as rich text', 'Export to PDF…', 'Add note', 'Open with default app']);
+  });
+
   it("turns on edit mode itself, as Ctrl+E does, only for the window's shown tab", async () => {
     const shownTab = setup('edit');
     shownTab.tabs.activate(shownTab.id, 1);

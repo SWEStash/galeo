@@ -387,6 +387,12 @@ tr.galeo-changed > :first-child {
   box-shadow: inset 3px 0 0 var(--galeo-color-changed);
 }
 
+/* Notes (ADR-041): a noted block or line is tinted with the accent, apart from change marks' colour. */
+.galeo-noted,
+.cm-line.galeo-noted {
+  background-image: linear-gradient(color-mix(in srgb, var(--galeo-color-accent) 12%, transparent), color-mix(in srgb, var(--galeo-color-accent) 12%, transparent));
+}
+
 /* GitHub-style callouts: the type's colour on the border, icon and title; the body reads as text.
    The icons are masks, so they take the title's colour; a screen reader reads the title only. */
 .galeo-callout {

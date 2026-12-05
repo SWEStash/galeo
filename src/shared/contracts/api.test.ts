@@ -36,7 +36,7 @@ describe('buildApi', () => {
   it('exposes no generic invoke, subscription or channel access', () => {
     const api = buildApi(vi.fn(), noSubscribe);
 
-    expect(Object.keys(api)).toEqual(['app', 'documents', 'marks', 'tabs', 'settings', 'session', 'recent', 'drops', 'diagrams', 'quickOpen', 'watch', 'profiles', 'window']);
+    expect(Object.keys(api)).toEqual(['app', 'documents', 'marks', 'notes', 'tabs', 'settings', 'session', 'recent', 'drops', 'diagrams', 'quickOpen', 'watch', 'profiles', 'window']);
     expect(Object.keys(api.window)).toEqual(['command', 'retryAfterCrashes', 'pageFailed']);
     // Registered by the preload only: the page never gets a way to name dropped paths (SR-12).
     expect(Object.keys(api.drops)).toEqual(['open', 'onReceived']);
@@ -56,6 +56,7 @@ describe('buildApi', () => {
       'zoom',
       'width',
       'pin',
+      'notesPanel',
       'menu',
       'viewState',
       'close',

@@ -58,6 +58,8 @@ interface TabState {
 export interface WindowState {
   tabs: TabState[];
   active: number | null;
+  /** The notes panel is open (ADR-041). */
+  notesPanel?: true;
 }
 
 interface Closed {
@@ -92,6 +94,8 @@ export class TabRegistry {
   private readonly active = new Map<number, string>();
   private readonly closed = new Map<number, Closed[]>();
   private readonly revisions = new Map<number, number>();
+  /** Windows whose notes panel is open (ADR-041): kept with their tabs. */
+  private readonly notesPanels = new Set<number>();
   private clock = 0;
 
   /** `onChange` hears the window whose tabs changed, once per change, so main can push a snapshot. */
@@ -147,7 +151,7 @@ export class TabRegistry {
         ...(record.pinned ? { pinned: true as const } : {}),
       };
     });
-    return { revision: this.revisions.get(window) ?? 0, active: this.active.get(window) ?? null, tabs };
+    return { revision: this.revisions.get(window) ?? 0, active: this.active.get(window) ?? null, tabs, ...(this.notesPanels.has(window) ? { notesPanel: true as const } : {}) };
   }
 
   /** The window's tabs for the session file: history, positions, encodings, zoom, reader width (ADR-005). */
@@ -161,6 +165,7 @@ export class TabRegistry {
         const { entries, index, zoom, width, pinned } = this.records.get(id)!;
         return { entries: entries.map((entry) => ({ ...entry })), index, ...(zoom ? { zoom } : {}), ...(width ? { width } : {}), ...(pinned ? { pinned } : {}) };
       }),
+      ...(this.notesPanels.has(window) ? { notesPanel: true as const } : {}),
     };
   }
 
@@ -186,6 +191,7 @@ export class TabRegistry {
     });
     const active = state.active === null ? undefined : restored[state.active];
     if (active) this.activate(active.id, window);
+    if (state.notesPanel) this.notesPanels.add(window);
     return restored;
   }
 
@@ -453,7 +459,16 @@ export class TabRegistry {
     return this.step(id, window, 1);
   }
 
+  /** The window's notes panel opened or closed (ADR-041): its session keeps it. */
+  setNotesPanel(window: number, open: boolean): void {
+    if (this.notesPanels.has(window) === open) return;
+    if (open) this.notesPanels.add(window);
+    else this.notesPanels.delete(window);
+    this.changed(window);
+  }
+
   closeWindow(window: number): void {
+    this.notesPanels.delete(window);
     for (const id of this.order.get(window) ?? []) this.records.delete(id);
     this.order.delete(window);
     this.active.delete(window);

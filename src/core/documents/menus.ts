@@ -50,12 +50,13 @@ export class DocumentMenus {
 
   /**
    * The document's own menu (UX F11): Back and Forward with history, Find…, Reload, Edit (main's own
-   * capability, on the shown tab) or Save while editing, a JSON tree's entries, then open it with the
+   * capability, on the shown tab) or Save while editing, a JSON tree's entries, Add note where the view
+   * takes notes (ADR-041), then open it with the
    * default app (only for plain, non-executable files, SR-05), reveal it, or copy its path. Main acts
    * on Edit and the file entries itself, checking the file again when the choice comes back; the
    * other choices go back to the page, which runs their commands.
    */
-  async document(id: string, window: number, { tree, rich }: DocumentMenuContext): Promise<DocumentMenuChoice | null> {
+  async document(id: string, window: number, { tree, rich, note = false }: DocumentMenuContext): Promise<DocumentMenuChoice | null> {
     const tab = this.deps.tabs.get(id, window);
     if (!tab) throw new Error(UNKNOWN_DOCUMENT);
     const history = this.deps.tabs.history(id, window);
@@ -90,6 +91,7 @@ export class DocumentMenus {
             { id: 'export-pdf', label: 'Export to PDF…' },
           ]
         : []),
+      ...(note ? [{ id: 'add-note', label: 'Add note' }] : []),
       { id: 'open-default', label: 'Open with default app', enabled: await this.openable(tab.path) },
       { id: 'reveal', label: 'Reveal in Files' },
       { id: 'copy-path', label: 'Copy path' },

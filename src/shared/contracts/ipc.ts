@@ -9,6 +9,7 @@ import type { Settings, SettingSource, SettingsNotice, SettingsOverrides } from 
 import type { Place, ReaderWidth, ScrollAnchor, TabSearchResults, TabSnapshot, TabViewState } from '../tabs';
 import type { QuickOpenResults, QuickOpenStart } from '../quick-open';
 import type { WatchState } from '../watch';
+import type { Note } from '../notes';
 
 export type { DocumentContent, DocumentRecord, ReadReply, FollowResult, HistoryResult, ImageResult, ScrollAnchor, TabSnapshot };
 
@@ -44,7 +45,7 @@ export const TAB_MENU_CHOICES = ['close', 'close-others', 'reopen', 'move-new', 
 export type TabMenuChoice = (typeof TAB_MENU_CHOICES)[number];
 
 /** What the document's right-click menu hands back to the page: the command it runs on the shown document. */
-export const DOCUMENT_MENU_CHOICES = ['back', 'forward', 'find', 'reload', 'save', 'expand-all', 'collapse-all', 'copy-json-path', 'copy-rich', 'export-pdf'] as const;
+export const DOCUMENT_MENU_CHOICES = ['back', 'forward', 'find', 'reload', 'save', 'expand-all', 'collapse-all', 'copy-json-path', 'copy-rich', 'export-pdf', 'add-note'] as const;
 export type DocumentMenuChoice = (typeof DOCUMENT_MENU_CHOICES)[number];
 /** What only the page knows about the document under the menu. */
 export interface DocumentMenuContext {
@@ -52,6 +53,8 @@ export interface DocumentMenuContext {
   tree: boolean;
   /** A rendered Markdown document shows: Copy as rich text and Export to PDF apply. */
   rich: boolean;
+  /** The view takes notes (ADR-041): Add note applies. */
+  note?: boolean | undefined;
 }
 
 export interface OtherWindow {
@@ -144,6 +147,8 @@ export const CHANNELS = [
   'marks.seen',
   'marks.lastSeen',
   'marks.head',
+  'notes.list',
+  'notes.save',
   'tabs.snapshot',
   'tabs.activated',
   'tabs.rendering',
@@ -153,6 +158,7 @@ export const CHANNELS = [
   'tabs.zoom',
   'tabs.width',
   'tabs.pin',
+  'tabs.notesPanel',
   'tabs.menu',
   'tabs.viewState',
   'tabs.close',
@@ -270,6 +276,10 @@ export interface Requests {
   'marks.lastSeen': [id: string];
   /** The tab's file as its last git commit has it (ADR-040). */
   'marks.head': [id: string];
+  /** The reader's notes on the tab's file, kept per profile (ADR-041). */
+  'notes.list': [id: string];
+  /** Keeps these as the notes on the tab's file, replacing what was kept; none deletes them (ADR-041). */
+  'notes.save': [id: string, notes: Note[]];
   /** Saving the viewer's diagram (#59): main asks where and answers a one-use token for that file (null: cancelled or no input). */
   'diagrams.save': [format: 'svg' | 'png', name: string];
   /** The diagram for the token's file: its SVG text, or PNG bytes. */
@@ -309,6 +319,8 @@ export interface Requests {
   'tabs.width': [id: string, width: ReaderWidth | null];
   /** Pins or unpins the tab (it moves to the end of the pinned block, or just after it). */
   'tabs.pin': [id: string, pinned: boolean];
+  /** The window's notes panel opened or closed: its session keeps it (ADR-041). */
+  'tabs.notesPanel': [open: boolean];
   /** Shows the tab's right-click menu; main copies or reveals itself, the rest comes back here. */
   'tabs.menu': [id: string];
   'tabs.viewState': [id: string, state: TabViewState];
@@ -417,6 +429,8 @@ export interface Responses {
   'marks.seen': void;
   'marks.lastSeen': string | null;
   'marks.head': HeadText;
+  'notes.list': Note[];
+  'notes.save': void;
   'diagrams.save': string | null;
   /** saved; refused (unknown or late token, wrong shape, too big); failed (the write). */
   'diagrams.write': 'saved' | 'refused' | 'failed';
@@ -437,6 +451,7 @@ export interface Responses {
   'tabs.zoom': void;
   'tabs.width': void;
   'tabs.pin': void;
+  'tabs.notesPanel': void;
   'tabs.menu': TabMenuChoice | null;
   'tabs.viewState': void;
   'tabs.close': void;

@@ -37,6 +37,11 @@ import { afterToggleSource, afterToggleSplit, shownView, viewForEditing, type Si
 import type { EditRequest, FindRequest } from './requests';
 import { countLines, DISK_UNSAVED, formatView, notSaved } from './pane-model';
 import { useChangeMarks, type KeptMarks } from './useChangeMarks';
+import { useNotesPanel } from '../outline/useOutline';
+import { notesMarkdown } from '../notes/copy-text';
+import { NotesPanel } from '../notes/NotesPanel';
+import type { NoteTarget } from '../notes/note-target';
+import { useNotes, type KeptNotes } from '../notes/useNotes';
 import { useFind } from './useFind';
 import { GoToLineBar } from './GoToLineBar';
 import { useZoomViewer } from './useZoomViewer';
@@ -64,6 +69,8 @@ export interface DocumentPaneProps {
   pendingLine?: { line: number; column?: number; token: number } | null;
   /** Main's side of change marks: kept across restarts, and the last commit (ADR-040). */
   keptMarks?: KeptMarks | undefined;
+  /** Main's side of notes: the file's notes, kept per profile (ADR-041). */
+  keptNotes?: KeptNotes | undefined;
   /** A match chosen in find in all tabs, to open the find bar on; a new token opens it again. */
   findRequest?: FindRequest | null | undefined;
   /** `findRequest` was taken. */
@@ -172,6 +179,7 @@ export function DocumentPane({
   pendingAnchor,
   pendingLine = null,
   keptMarks,
+  keptNotes,
   findRequest = null,
   onFindShown,
   onAnchorShown,
@@ -574,6 +582,38 @@ export function DocumentPane({
     [sourceOutlined, sourceEntries, diffEntries],
   );
 
+  // Notes (ADR-041): the file's, placed in each text read; the panel is the window's, shown by the active
+  // pane only. Rendered and source views take notes; the JSON tree, the table, a diff and logs don't.
+  const notes = useNotes({ text: ready && ready.format !== 'log' ? ready.text : null, kept: keptNotes, say: onMessage });
+  const [notesOpen, setNotesOpen] = useNotesPanel();
+  const [focusNotes, setFocusNotes] = useState(false);
+  const [pendingNote, setPendingNote] = useState<NoteTarget | null>(null);
+  // The note of the tinted block the reader last clicked, marked in the panel.
+  const [currentNote, setCurrentNote] = useState<string | null>(null);
+  const showNoteAt = useCallback(
+    (line: number) => setCurrentNote(notes.notes.find((note) => !note.gone && note.line <= line && line <= note.end)?.id ?? null),
+    [notes.notes],
+  );
+  const takesNotes = ready !== null && ready.format !== 'log';
+  const notable = takesNotes && (view === 'source' || view === 'split' || (view === 'rendered' && article && !json && !tabular && !patch));
+  const showsNotes = active && notesOpen && takesNotes;
+  const shownNotes = useMemo(() => notes.notes.filter((note) => !note.gone), [notes.notes]);
+  const closeNotes = useCallback(() => {
+    setNotesOpen(false);
+    setFocusNotes(false);
+    setPendingNote(null);
+    documentHandle.current?.focus();
+  }, [setNotesOpen]);
+  const copyNotes = () => {
+    if (!ready) return;
+    if (notes.notes.length === 0) return onMessage('No notes to copy');
+    const count = plural(notes.notes.length, 'note', 'notes');
+    void navigator.clipboard.writeText(notesMarkdown(ready.path, notes.notes)).then(
+      () => onMessage(`Copied ${count}`),
+      () => onMessage("Couldn't copy the notes"),
+    );
+  };
+
   // In a text field (the find bar), End and Alt+arrows edit the text; they don't move the document.
   const history = (direction: 'back' | 'forward') => ({ typing }: { typing: boolean }) => {
     if (typing) return false;
@@ -775,6 +815,41 @@ export function DocumentPane({
         );
         return true;
       },
+      addNote: () => {
+        if (!takesNotes) return false;
+        if (!notable) {
+          onMessage('Notes work in the rendered and source views');
+          return true;
+        }
+        const target = documentHandle.current?.noteTarget() ?? null;
+        if (!target) {
+          onMessage('Select text or click a block, then add a note');
+          return true;
+        }
+        setPendingNote(target);
+        setNotesOpen(true);
+        return true;
+      },
+      toggleNotes: () => {
+        if (!takesNotes) return false;
+        if (notesOpen) closeNotes();
+        else {
+          setNotesOpen(true);
+          setFocusNotes(true);
+        }
+        return true;
+      },
+      copyNotes: () => {
+        if (!takesNotes) return false;
+        copyNotes();
+        return true;
+      },
+      clearNotes: () => {
+        if (!takesNotes) return false;
+        notes.clear();
+        onMessage('Cleared the notes');
+        return true;
+      },
       toggleOutline: () => {
         if (!outlined) return false;
         if (outlineOpen) closeOutline();
@@ -884,16 +959,17 @@ export function DocumentPane({
       vimMode: editing && vim ? vimMode : null,
       dirty,
       changes: changesNote,
+      notes: takesNotes ? notes.notes.length : 0,
       ...(compare === 'head' ? { comparing: 'head' as const } : {}),
       tasks: article ? render.tasks : null,
       // The status bar's Table options read these while a table shows (ADR-021).
       table: tabular && view !== 'source' ? { separator: separatorChoice, found: shownTable?.table?.separator ?? null, header } : null,
       options: { rendered: renderable, split: splittable, wrap: view === 'rendered' ? null : wrap, outline: outlined ? outlineOpen : null, followable: views?.follow === true },
     });
-  }, [onStatus, content.state, ready, view, lines, words, follow, editing, vim, vimMode, dirty, changesNote, compare, render.tasks, tabular, separatorChoice, shownTable?.table, header, renderable, splittable, wrap, outlined, outlineOpen, views?.follow]);
+  }, [onStatus, content.state, ready, view, lines, words, follow, editing, vim, vimMode, dirty, changesNote, takesNotes, notes.notes.length, compare, render.tasks, tabular, separatorChoice, shownTable?.table, header, renderable, splittable, wrap, outlined, outlineOpen, views?.follow]);
 
   // Ready content is always shown: no document means the content is a state of its own.
-  const menu = () => onContextMenu({ tree: treeModel !== null && view === 'rendered', rich: article && view !== 'source' });
+  const menu = () => onContextMenu({ tree: treeModel !== null && view === 'rendered', rich: article && view !== 'source', note: notable });
   const menuNow = useLatest(menu);
   useEffect(() => {
     if (menuRequest > 0 && documentHandle.current?.takeSpellingClick()) menuNow.current();
@@ -962,6 +1038,8 @@ export function DocumentPane({
           ref={documentHandle}
           changes={shownChanges}
           onChangeMarks={setChangeCount}
+          notes={shownNotes}
+          onNotedBlock={showsNotes ? showNoteAt : undefined}
           onToggleTask={article ? toggleTask : undefined}
           onMissingLinks={article ? onMissingLinks : undefined}
           rendered={rendered}
@@ -1005,6 +1083,35 @@ export function DocumentPane({
         />
         {showsOutline && (
           <OutlinePanel entries={outlineEntries} empty={diffEntries ? 'No files' : sourceOutlined ? 'No keys' : 'No headings'} current={heading} onChoose={goToHeading} onClose={closeOutline} autoFocus={focusOutline} />
+        )}
+        {showsNotes && (
+          <NotesPanel
+            notes={notes.notes}
+            pending={pendingNote}
+            onAdd={(words) => {
+              if (pendingNote) notes.add(pendingNote, words);
+              setPendingNote(null);
+              documentHandle.current?.focus();
+            }}
+            onCancelAdd={() => {
+              setPendingNote(null);
+              documentHandle.current?.focus();
+            }}
+            onEdit={notes.edit}
+            onRemove={notes.remove}
+            onChoose={(note) => {
+              if (note.gone) return onMessage('The text of this note is no longer in the file');
+              documentHandle.current?.goToLine(note.line);
+            }}
+            onCopy={copyNotes}
+            onClear={() => {
+              notes.clear();
+              onMessage('Cleared the notes');
+            }}
+            onClose={closeNotes}
+            current={currentNote}
+            autoFocus={focusNotes}
+          />
         )}
       </div>
       {viewer && <ZoomViewer content={viewer.content} name={viewer.name} onClose={closeViewer} onSave={(format, data) => saveDiagram(format, data, viewer.name)} />}
