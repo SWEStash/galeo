@@ -576,7 +576,8 @@ labelled placeholder boxes (`<Callout>` with its props listed).
 
 Decided with a clickable prototype (#81, owner, 2026-12-02): groups are made by hand, and **Group tabs
 by folder** makes them from folders on request. Groups that regroup themselves as files open would
-undo the reader's own edits, so there is one kind of group.
+undo the reader's own edits, so there is one kind of group. Where groups live and the rules that keep
+them consistent: [ADR-043](../decisions/ADR-043-tab-groups.md).
 
 - **Making and editing.** A tab's right-click menu (or the palette, or Ctrl+Shift+G) has *Add to new
   group*, *Add to <group>* and *Remove from <group>*. A new group asks for its name in place. A group
