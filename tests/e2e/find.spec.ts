@@ -164,3 +164,63 @@ test("Ctrl+F in edit mode starts from the editor's selection (#70)", async () =>
     removeTempHome(dir);
   }
 });
+
+const COLLAPSED = [
+  '---',
+  'owner:',
+  '  name: zephyrine',
+  '---',
+  '',
+  '# Collapsed',
+  '',
+  ...Array.from({ length: 80 }, (_, index) => `Paragraph ${index + 1} fills the page.\n`),
+  '<details><summary>Hidden notes</summary>',
+  '',
+  'The word quillwort is only in here.',
+  '',
+  '</details>',
+  '',
+].join('\n');
+
+/** Whether the current match is drawn inside the document's scrolled view. */
+const currentInView = (window: Page) =>
+  window.getByTestId('document').evaluate((scroller) => {
+    const range = [...(CSS.highlights.get('galeo-find-current') ?? [])][0] as Range | undefined;
+    if (!range) return false;
+    const box = range.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    return box.height > 0 && box.top >= view.top && box.bottom <= view.bottom;
+  });
+
+test('a match inside collapsed front matter or a closed details opens it and is shown; it stays open', async () => {
+  const dir = tempHome();
+  const file = path.join(dir, 'collapsed.md');
+  writeFileSync(file, COLLAPSED);
+  const { window, close } = await launchApp(['--', file]);
+  try {
+    const document = window.getByTestId('document');
+    await expect(document.locator('h1')).toHaveText('Collapsed');
+    const frontMatter = document.locator('details', { has: window.locator('summary', { hasText: 'Front matter' }) });
+    const notes = document.locator('details', { has: window.locator('summary', { hasText: 'Hidden notes' }) });
+    await expect(frontMatter).not.toHaveAttribute('open');
+    await expect(notes).not.toHaveAttribute('open');
+
+    const input = await openFind(window, 'zephyrine');
+    await expect(status(window)).toHaveText('1 of 1');
+    await expect(frontMatter).toHaveAttribute('open');
+    await expect.poll(() => currentInView(window)).toBe(true);
+
+    await input.fill('quillwort');
+    await expect(status(window)).toHaveText('1 of 1');
+    await expect(notes).toHaveAttribute('open');
+    await expect.poll(() => currentInView(window)).toBe(true);
+
+    await input.press('Escape');
+    await expect(window.locator('.find-bar')).toHaveCount(0);
+    await expect(frontMatter).toHaveAttribute('open');
+    await expect(notes).toHaveAttribute('open');
+  } finally {
+    await close();
+    removeTempHome(dir);
+  }
+});
