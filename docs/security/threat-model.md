@@ -79,7 +79,7 @@ flowchart TB
 
 | Data | Class | Where |
 |---|---|---|
-| Contents of opened documents (client specs, plans, private notes) | **Confidential** | Memory, renderer; (v0.12) the text last seen of each file in a tab, in the profile's `seen/` folder (ADR-040, SR-18) |
+| Contents of opened documents (client specs, plans, private notes) | **Confidential** | Memory, renderer; (v0.12) the text last seen of each file in a tab, in the profile's `seen/` folder (ADR-040, SR-18); the text notes quote, with the reader's notes, in its `notes/` folder (ADR-041, SR-18) |
 | Other files readable by the user (`~/.ssh`, `.env`, credential stores) | **Secret**, never needed by galeo | Disk |
 | Code execution as the user | **Critical** (all of the above, plus tokens) | Main process capabilities |
 | File paths, recent files, session and profile names (reveal clients and projects) | Internal | `~/.config/galeo`, `~/.local/state/galeo` |
@@ -141,7 +141,7 @@ Ranking is likelihood × impact: **H**igh, **M**edium, **L**ow.
 | T22 | B8 | T, E | **A malicious update through the dnf repository (ADR-036).** Whoever holds the dnf signing subkey signs an `.rpm`, or `repomd.xml` naming one, that dnf installs as root on every machine that added the repository. The subkey is in two places: the release workflow's signing job (packages) and the Pages workflow (metadata). | M (impact **H**) |
 | T23 | B8 | T, I | **A tampered or leaky live demo on the project's site (ADR-037).** The demo runs galeo's renderer on `swestash.github.io/galeo/demo/`: built from a branch or a changed dependency, it could show visitors something else, or send what they type in it elsewhere. | L |
 | T21 | B8 | T, D | **Stale repository metadata.** An attacker between the user and Pages, or a cache, serves an older correctly signed `InRelease`, so the user is held on an old version and misses a security release. | L |
-| T24 | B4 | I | **Copies of documents at rest (ADR-040).** The text last seen of each file in a tab is kept in the profile's state folder, so a backup, a sync tool or another local user could read documents the reader has since closed or deleted. | L |
+| T24 | B4 | I | **Copies of documents at rest (ADR-040, ADR-041).** The text last seen of each file in a tab, and the text notes quote with the reader's notes, are kept in the profile's state folder, so a backup, a sync tool or another local user could read documents the reader has since closed or deleted. | L |
 | T25 | B4 | E, I | **A hostile repository and `git` (ADR-040).** *Compare with last commit* runs `git` in the file's folder; a cloned repository's config could name a program for git to run (`core.fsmonitor`), or a partial clone could make it fetch, telling a server what the reader opened. | M |
 | T16 | — | R | **Repudiation.** Not meaningful for a single-user local tool; there are no actions by other principals to attribute. | — (accepted) |
 
@@ -191,7 +191,7 @@ criteria, feeding ADR-004/005/007/008 and the tests that prove them.
 | T22 | Mitigate as T20: packages are signed only by a release job that runs after both build jobs passed, runs no npm packages and no Actions beyond GitHub's own, pinned, holds the key in one step, and checks every signature against the published key; its `rpm-signing` environment admits only `main` and its tags, so a branch's run can't read the key (A15); the Pages job signs only `repomd.xml`, after the packages' checksums and attestations verify, and installs galeo from the result with `gpgcheck` and `repo_gpgcheck` before it deploys; a separate subkey from apt's, so one leak revokes one, though either subkey signs for both repositories until it is revoked (apt and rpm accept any signing subkey of the key), so `rpm-signing` also waits for the owner's approval and a tag ruleset lets only the owner push `v*` tags (a tag can't skip `main`'s checks); the public key ships in the `.rpm`, whose post-install keeps `/etc/pki/rpm-gpg/RPM-GPG-KEY-galeo` current, but rpm imports it again only for a package signed by a subkey it doesn't know (both `gpgkey` sources, the file and the site's copy over HTTPS), so a revocation also needs the next release signed by the new subkey and, in its notes, `rpmkeys --import`; runbook in `docs/RELEASING.md`. | SR-10 |
 | T23 | Mitigate: the demo is built only from the latest release's tag, in a Pages job with read-only contents and no secrets, and deployed only from `main` through the `github-pages` environment; its page carries the app's CSP and Trusted Types (scripts, workers, fonts and requests from the site only), the same sanitizer, no URL parameters, cookies or storage; `npm run test:demo` fails on any request to another origin, from the demo or from the site with the demo loaded in it. The site frames the demo only from itself (`frame-src 'self'`), and only when the visitor asks (#65). What a visitor types stays in the page's memory. Accepted: another site can frame the demo (a meta CSP carries no `frame-ancestors`, and Pages sends no headers); it has nothing worth framing for (v0.9 audit, I7). | SR-07 |
 | T21 | **Accept.** Pages serves over HTTPS, and `Acquire-By-Hash` keeps `InRelease` and `Packages` consistent; a `Valid-Until` would need a scheduled re-sign for a small gain. Owner: project owner (2026-11-04, ADR-029). | SR-10 |
-| T24 | Mitigate: owner-only modes, file names that are hashes of the path, size caps, dropped with the tab's history and the profile. Accepted: a copy outlives the file while its tab or closed-tab entry does. Owner: project owner (2026-12-03, ADR-040). | SR-18 |
+| T24 | Mitigate: owner-only modes, file names that are hashes of the path, size caps, dropped with the tab's history and the profile. Accepted: a copy outlives the file while its tab or closed-tab entry does. Owner: project owner (2026-12-03, ADR-040; 2026-12-05, ADR-041 notes). | SR-18 |
 | T25 | Mitigate | SR-19 |
 | T17 | Mitigate (sandbox on by default; `.deb` ships the AppArmor `userns` profile; unsandboxed only by explicit per-launch user opt-in, with a persistent warning, ADR-008; the "sandbox unavailable" window runs unsandboxed with no document content, ADR-009). Residual risk accepted by the user who opts in. Owner: project owner (2026-09-26) | SR-01, SR-08 |
 | T16 | **Accept.** Not applicable to a single-user local tool. Owner: project owner. | — |
@@ -572,8 +572,9 @@ there is a "Clear recent files" command per profile. Crash dumps stay local, and
 reporter is not enabled for upload. A tab's unsaved text stays in main's memory, also when the tab
 moves to another window or profile (ADR-019), up to the save cap (256 MB in UTF-8): past it, main
 keeps the last text that fit and the tab stays marked unsaved.
-Since v0.12 one exception: the text last seen of each file in a tab (SR-18).
-*AC*: tests for file modes and for no document content in state files other than `seen/`.
+Since v0.12 two exceptions: the text last seen of each file in a tab, and notes with the text they quote
+(SR-18).
+*AC*: tests for file modes and for no document content in state files other than `seen/` and `notes/`.
 
 **SR-17 — Robust configuration.** Settings and session files are schema-validated on load, and
 galeo never crashes on them:
@@ -587,14 +588,20 @@ layer; it cannot hide the tab bar or status bar (app chrome styles have preceden
 *AC*: tests with corrupt, huge and hostile settings and session files, including a hand edit
 that stays untouched and a session recovered from a snapshot.
 
-**SR-18 — Last-seen copies (ADR-040).** Change marks keep, per profile, the text the reader last saw of
-each file: one gzip file per document in `profiles/<id>/seen/`, the folder `0700` and each file `0600`,
+**SR-18 — Last-seen copies and notes (ADR-040, ADR-041).** Change marks keep, per profile, the
+text the reader last saw of each file: one gzip file per document in `profiles/<id>/seen/`, the folder `0700` and each file `0600`,
 named by the SHA-256 of the path. Main takes the path from its own tab registry, never from the page; the
 page sends at most 2 M characters a document. A record lives while its file is in one of the profile's
 tabs or its closed-tab list, and goes in a sweep at start and after each session save; deleting the
 profile deletes the folder. All records of a profile together stay under 64 MB; the ones seen longest ago
 go first. An unreadable or oversized record is deleted, never parsed further.
-*AC*: unit tests for the modes, the cap, the sweep and refusals; e2e for marks after a restart.
+Notes (ADR-041) follow the same rules in `profiles/<id>/notes/`: one JSON file per document, `0600` in a
+`0700` folder, named by the SHA-256 of the path that main takes from its registry, swept with the same
+tab history and deleted with the profile or by *Clear notes*. The page sends at most 200 notes a document,
+each quote at most 2,000 characters and each note at most 10,000, and a record over 1 MB is refused; an
+unreadable or oversized record is deleted, never parsed further. The clipboard is written only on the
+reader's own click or key.
+*AC*: unit tests for the modes, the cap, the sweep and refusals; e2e for marks and notes after a restart.
 
 **SR-19 — Running `git` read-only (ADR-040).** Main runs `git` only for *Compare with last commit*: found
 on the absolute entries of `PATH` only, run without a shell, in the file's folder, as
