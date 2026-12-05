@@ -44,6 +44,7 @@
   [039](decisions/ADR-039-rendered-diffs.md) ·
   [040](decisions/ADR-040-persistent-change-marks-and-git.md) ·
   [041](decisions/ADR-041-notes-on-what-you-read.md) ·
+  [042](decisions/ADR-042-task-counts-and-changes-in-the-watch-panel.md) ·
   [044](decisions/ADR-044-user-guide-on-the-website.md)
 
 This document shows **what exists and how it connects**. The *why* lives in the ADRs; each

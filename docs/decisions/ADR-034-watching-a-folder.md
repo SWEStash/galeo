@@ -1,6 +1,7 @@
 # ADR-034 — Watching a folder
 
-- Status: Accepted (2026-11-07, owner)
+- Status: Accepted (2026-11-07, owner; point 2's "reads no file content" superseded for Markdown entries by
+  [ADR-042](ADR-042-task-counts-and-changes-in-the-watch-panel.md), 2026-12-05)
 - Date: 2026-11-07
 - Deciders: project owner
 - Builds on: [ADR-002](ADR-002-window-and-tab-model.md) (windows, sessions), [ADR-004](ADR-004-security-and-zero-network.md)
