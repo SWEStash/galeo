@@ -1,0 +1,64 @@
+# Tabs, windows and sessions
+
+Tabs and windows work like a browser's: Ctrl+Tab to cycle, Ctrl+W to close, Ctrl+Shift+T to
+reopen what you closed last, Ctrl+N for a new window. Drag a tab to move it; held near either end
+of a tab bar too full to show every tab, it scrolls the bar. The ⌕ and ⋯ buttons at the end of the bar open tab
+search and the command palette.
+
+## Finding a tab
+
+- **Search tabs** (Ctrl+Shift+A) searches the window's open tabs
+  and its last 25 closed ones by name or folder: Enter shows an open tab, or brings a closed one back
+  where it was.
+- **Tab overview** (Ctrl+Shift+E, or ▦ at the end of the tab bar) shows the window's tabs as a grid of
+  cards, each with its folder, format and marks: the arrows move between them, Enter shows one, Delete
+  closes it, and Ctrl+Shift+PgUp/PgDn or a drag moves it.
+
+## Find in all tabs
+
+Ctrl+Shift+F finds text in all the
+window's tabs (starting from the text selected on one line), unsaved ones as they are on screen: each tab with matches lists its first ones with
+their line, and Enter shows that tab with its find bar on the match. It searches the files' source
+text, so a rendered page can count differently.
+
+![Find in all tabs, listing matches in several open files](../../site/screenshots/find-all.png)
+
+## The tab menu and pinned tabs
+
+Right-click a tab or its card in the overview (or press Shift+F10 on a tab) for its menu: close it,
+close every other tab but the pinned ones (*Close others*; unsaved ones ask first), reopen the last
+closed tab, move it to a new window or another one, copy its path, reveal it in Files, or pin it. Pinned tabs stay
+first, show a pin, stay loaded (unless memory runs short), and stay pinned after a restart; *Pin or
+unpin tab* in the palette does the same for the shown tab. The profile menu also opens a new window
+and Settings.
+
+## Tabs on the left
+
+A profile can put its tabs on the left instead (Settings → **Window** → Tabs: Left, or *Put tabs on the left*
+in the palette): one row per tab, with its folder underneath, and the shown tab's name in the title
+bar. Drag the divider to set the panel's width (140 to 480 px, kept for the profile; a double-click
+resets it). ◧ in the title bar, or Ctrl+Shift+B, collapses the panel to a strip of letters that still
+switches tabs, and expands it again; so does dragging the divider to the edge and back. Collapsed,
+rest the mouse on the strip (or drag a tab or files over it) to see the full list over the document
+until the mouse leaves. Everything
+the tab bar does works in the list: ↑/↓ between tabs, dragging to reorder, dropping files between
+rows, and dragging a tab to another window or out to a new one.
+
+![Tabs on the left, with the command palette open](../../site/screenshots/tabs-left-palette.png)
+
+## Sessions
+
+Closing a profile's last window, or quitting
+(Ctrl+Shift+Q, Cmd+Q on macOS), keeps its session: next time its windows and tabs come back where you left them.
+"Restore previous session" (palette or profile menu) goes back to one of the last three.
+
+## Moving tabs between windows
+
+To move a tab to another window, drag it onto that window's tab bar, anywhere on it, even a window
+with no tabs. Drop it anywhere outside galeo's windows, on the desktop or another application, to give it a
+window of its own; the window it left
+keeps its other tabs. Esc with the pointer outside the window does the same, so drag the tab back if
+you didn't mean to. A tab keeps its history, view, zoom, reader width, edit mode and unsaved changes
+(not their undo history). Moved into another profile's window, it becomes part of that profile's
+session. The window a last tab leaves closes. From the keyboard, the palette has *Move tab to new
+window* and *Move tab to window…*. The Settings tab stays in its window.
