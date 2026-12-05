@@ -1476,10 +1476,29 @@ main {
 .watch-entry[data-opened] .watch-mark {
   background: none;
 }
+.watch-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--galeo-space-sm);
+  min-width: 0;
+}
 .watch-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A task list's progress (ADR-042), as the status bar shows it; kept in view however long the name. */
+.watch-tasks {
+  flex: none;
+  margin-left: auto;
+  color: var(--galeo-color-muted);
+  font-size: var(--galeo-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.watch-unread {
+  flex: none;
+  color: var(--galeo-color-changed);
+  font-size: var(--galeo-text-xs);
 }
 .watch-meta {
   grid-column: 2;

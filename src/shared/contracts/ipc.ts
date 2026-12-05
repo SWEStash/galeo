@@ -189,6 +189,7 @@ export const CHANNELS = [
   'watch.stop',
   'watch.open',
   'watch.openAllNew',
+  'watch.openAllChanged',
   'watch.state',
   'watch.panel',
   'profiles.created',
@@ -368,6 +369,8 @@ export interface Requests {
   'watch.open': [id: string, newWindow: boolean];
   /** Opens every entry not opened yet, oldest first; spends an input credit. */
   'watch.openAllNew': [];
+  /** Opens the entries changed since the reader read them, each new tab on its first change (ADR-042). */
+  'watch.openAllChanged': [];
   'watch.state': [];
   /** The panel opened or closed: the session keeps it. */
   'watch.panel': [open: boolean];
@@ -487,6 +490,7 @@ export interface Responses {
   'watch.stop': void;
   'watch.open': void;
   'watch.openAllNew': void;
+  'watch.openAllChanged': void;
   'watch.state': WatchState | null;
   'watch.panel': void;
   'profiles.created': { name: string; token: string } | null;

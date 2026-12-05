@@ -57,6 +57,8 @@ import { WorkerThreadTaskRunner } from './adapters/task-runner';
 import { EmptyFontCatalog, FcListFontCatalog } from './adapters/font-catalog';
 import { runFile } from './adapters/run-file';
 import { decodeWithPlatform } from './adapters/text-decoder';
+import { decodeText } from '../core/text/decode';
+import type { References } from '../shared/markdown/references';
 import { chainedSha256, samePrefix, sha256 } from './adapters/content-hash';
 import { utf8 } from './adapters/utf8';
 import { appHandlers, launcherTarget, profileLauncherExec, profileLauncherFile } from './app/handlers';
@@ -101,6 +103,8 @@ import { keymapPlatform, ownArgs, windowTitle } from './window/policy';
 const MIB = 1024 * 1024;
 /** How often each window's renderer memory is sampled for pressure demotion. */
 const PRESSURE_INTERVAL_MS = 30_000;
+/** A watched Markdown file read for its task counts (ADR-042); a larger one shows none. */
+const WATCH_FACTS_MAX_BYTES = MIB;
 /** How long a page has to say it is asking its reader about unsaved changes before a close counts as cancelled. */
 const UNSAVED_ACK_MS = 5000;
 /**
@@ -403,6 +407,19 @@ function start(initialMode: StartupMode): void {
     tabs: (windowId) => documents.list(windowId).filter((tab) => tab.kind !== 'settings').map((tab) => tab.path),
     send: (windowId, state) => sendTo(windowId, 'watch.changed', state),
     changed: (windowId) => profileOf(windowId)?.keeper.changed(),
+    // Task counts and changes since read for Markdown entries (ADR-042): 1 MB at most, parsed in the task worker.
+    facts: {
+      read: async (file) => {
+        const decoded = decodeText(await fs.readFile(file, { maxBytes: WATCH_FACTS_MAX_BYTES }), decodeWithPlatform);
+        return decoded.kind === 'text' ? decoded.text : null;
+      },
+      count: async (text, format) => {
+        const found = await tasks.run<References>('references', { text, format }, { timeoutMs: 1000 });
+        // An MDX syntax error, or a parse past the time limit: no count.
+        return found.ok ? { done: found.value.done, total: found.value.tasks.length } : { done: 0, total: 0 };
+      },
+      lastSeen: async (windowId, file) => (await profileOf(windowId)?.seen.read(file)) ?? null,
+    },
   });
   cleanups.add((windowId) => folderWatches.closeWindow(windowId));
   /** Watches the folder in the window; a folder that isn't there shows as missing in its panel. */
@@ -1016,7 +1033,7 @@ function start(initialMode: StartupMode): void {
           pdf,
           paste: (windowId) => webContents.fromId(windowId)?.paste(),
         }),
-        ...marksHandlers({ records: documents, store: (windowId) => profileOf(windowId)?.seen ?? null, head: gitHead(), decode: decodeWithPlatform }),
+        ...marksHandlers({ records: documents, store: (windowId) => profileOf(windowId)?.seen ?? null, head: gitHead(), decode: decodeWithPlatform, onSeen: (file) => folderWatches.seenChanged(file) }),
         ...notesHandlers({ records: documents, store: (windowId) => profileOf(windowId)?.notes ?? null }),
         ...tabHandlers({
           tabs: documents,
@@ -1068,6 +1085,17 @@ function start(initialMode: StartupMode): void {
             if (!profile) return;
             if (newWindow) await enqueue(() => openRouted({ profile: profile.id, newWindow: true }, paths));
             else await openInWindow(windowId, paths);
+          },
+          openAt: async (windowId, files) => {
+            const fresh = files.map((file) => !documents.find(file.path, windowId));
+            const ids = await openTabs(windowId, files.map((file) => file.path));
+            // A new tab lands on its first change; one already open stays where the reader left it.
+            files.forEach(({ line }, index) => {
+              const id = ids[index];
+              if (!id || !fresh[index] || line === null) return;
+              documents.placeAt(id, windowId, { line });
+              sendTo(windowId, 'tabs.goTo', { id, place: { line } });
+            });
           },
         }),
         ...quickOpenHandlers({

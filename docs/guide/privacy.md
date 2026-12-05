@@ -16,7 +16,8 @@ What that means elsewhere in galeo:
 - **MDX**: nothing in an `.mdx` file runs ([Markdown and MDX](markdown.md#mdx)).
 - **Copy as rich text** pastes the document into another app, which may load the document's web images; galeo
   never does ([Markdown and MDX](markdown.md#copying-and-exporting)).
-- **A watched folder**: galeo reads nothing in it until you open a file ([Watching a folder](watching-a-folder.md)).
+- **A watched folder**: the list comes from file names and times; the only files galeo reads without being asked
+  are the Markdown files in the list, up to 1 MB each, for their task counts ([Watching a folder](watching-a-folder.md)).
 - **Unsaved text** that comes back after a crash is kept in memory only, never in a file of galeo's own
   ([Editing](editing.md#saving)).
 

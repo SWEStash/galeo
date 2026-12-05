@@ -3,6 +3,7 @@ import type { WatchState } from '../../shared/watch';
 import type { SelectionGrants } from '../documents/selections';
 import { FsError, type Clock, type FileSystem, type FolderWatcher, type Unsubscribe } from '../ports';
 import type { WindowWatch } from '../session/model';
+import { EntryFactsCache, firstChange, type EntryFactsDeps } from './entry-facts';
 import { FolderWatch } from './folder';
 
 /** At most one update per window this often: a busy folder can't flood the page. */
@@ -22,10 +23,13 @@ interface FolderWatchesDeps {
   send: (window: number, state: WatchState | null) => void;
   /** What the window's session keeps changed (the folder, or its panel). */
   changed: (window: number) => void;
+  /** Reading Markdown entries for their task counts and changes since read (ADR-042); none without. */
+  facts?: Pick<EntryFactsDeps, 'read' | 'count'> & { lastSeen(window: number, path: string): Promise<string | null> };
 }
 
 interface Watched {
   watch: FolderWatch;
+  facts: EntryFactsCache | null;
   panel: boolean;
   lastSent: number;
   pending: Unsubscribe | null;
@@ -44,7 +48,17 @@ export class FolderWatches {
   /** Watches `folder` in the window, in place of what it watched; resolves once watching started. */
   async start(window: number, folder: string, panel = true): Promise<void> {
     this.drop(window);
+    const facts = this.deps.facts;
     const watched: Watched = {
+      facts: facts
+        ? new EntryFactsCache({
+            read: facts.read,
+            count: facts.count,
+            lastSeen: (path) => facts.lastSeen(window, path),
+            clock: this.deps.clock,
+            onChange: () => this.schedule(window, watched),
+          })
+        : null,
       panel,
       lastSent: -Infinity,
       pending: null,
@@ -120,6 +134,34 @@ export class FolderWatches {
     return paths.filter((_, index) => inside[index]);
   }
 
+  /**
+   * The entries changed since the reader read them (ADR-042) that still resolve inside the folder, oldest
+   * first, each with the first line that changed; null where it can't be told.
+   */
+  async unread(window: number): Promise<{ path: string; line: number | null }[]> {
+    const watched = this.windows.get(window);
+    const facts = this.deps.facts;
+    if (!watched?.facts || !facts) return [];
+    const paths = watched.watch
+      .state()
+      .entries.filter((entry) => watched.facts!.get(entry.path)?.unread)
+      .map((entry) => entry.path)
+      .reverse();
+    const found = await Promise.all(
+      paths.map(async (path) => {
+        if (!(await watched.watch.stillInside(path))) return null;
+        const [text, seen] = await Promise.all([facts.read(path).catch(() => null), facts.lastSeen(window, path).catch(() => null)]);
+        return { path, line: text !== null && seen !== null ? firstChange(seen, text) : null };
+      }),
+    );
+    return found.filter((entry) => entry !== null);
+  }
+
+  /** The reader saw a new text of `path` (ADR-040): every window watching it works out its changed state again. */
+  seenChanged(path: string): void {
+    for (const watched of this.windows.values()) watched.facts?.seenChanged(path);
+  }
+
   /** The window's tabs changed: entries for the files they show are opened. */
   tabsChanged(window: number): void {
     const watched = this.windows.get(window);
@@ -160,6 +202,7 @@ export class FolderWatches {
     const state = watched.watch.state();
     for (const entry of state.entries) if (!entry.opened && open.has(entry.path)) watched.watch.markOpened(entry.path);
     const { entries, status, polling, truncated } = watched.watch.state();
+    watched.facts?.want(entries);
     const ids = this.deps.grants.offer(window, 'watch', entries.map((entry) => entry.path));
     return {
       shown: shownPath(watched.watch.path, this.deps.home),
@@ -167,7 +210,7 @@ export class FolderWatches {
       status,
       polling,
       panel: watched.panel,
-      entries: entries.map(({ path: _path, ...entry }, index) => ({ ...entry, id: ids[index]!.id })),
+      entries: entries.map(({ path, ...entry }, index) => ({ ...entry, id: ids[index]!.id, tasks: watched.facts?.get(path)?.tasks ?? null, unread: watched.facts?.get(path)?.unread ?? false })),
       truncated,
     };
   }
