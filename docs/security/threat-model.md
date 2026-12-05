@@ -569,8 +569,8 @@ the rename that replaces the old one.
 **SR-16 — Local metadata hygiene.** Config and state directories are created `0700` and files
 `0600`. On Windows those modes do nothing: config and state live in `%APPDATA%\galeo` and the cache in
 `%LOCALAPPDATA%\galeo`, inside the user's profile, whose inherited ACLs admit only the user, SYSTEM and
-administrators; Chromium's data (`State\chromium`) is there too, in the roaming part. Session files, their rotated snapshots, and recent files store paths, view state and
-scroll positions only, never document content. Recent files are capped at 200 per profile, and
+administrators; Chromium's data (`State\chromium`) is there too, in the roaming part. Session files, their rotated snapshots, and recent files store paths, view state,
+scroll positions and the names the reader gives tab groups (ADR-043) only, never document content. Recent files are capped at 200 per profile, and
 there is a "Clear recent files" command per profile. Crash dumps stay local, and the crash
 reporter is not enabled for upload. A tab's unsaved text stays in main's memory, also when the tab
 moves to another window or profile (ADR-019), up to the save cap (256 MB in UTF-8): past it, main
