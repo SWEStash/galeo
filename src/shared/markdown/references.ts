@@ -15,6 +15,8 @@ export interface References {
   images: string[];
   /** The source line of each task item (`- [ ]`), in document order: the boxes ticking may flip (ADR-031). */
   tasks: number[];
+  /** How many of those are ticked: with `tasks`, the tasks done of all (ADR-042). */
+  done: number;
 }
 
 /** The references a sanitized tree keeps: links to other hosts by `//` and non-local images don't count. */
@@ -22,25 +24,32 @@ function collectReferences(tree: Root): References {
   const links = new Set<string>();
   const images = new Set<string>();
   const tasks: number[] = [];
+  let done = 0;
   eachElement(tree, (node) => {
     const line = node.position?.start.line;
-    if (node.tagName === 'li' && line !== undefined && isTaskItem(node)) tasks.push(line);
+    if (node.tagName === 'li' && line !== undefined && isTaskItem(node)) {
+      tasks.push(line);
+      if (taskBox(node)?.properties['checked']) done += 1;
+    }
     const href = node.properties['href'];
     if (node.tagName === 'a' && typeof href === 'string' && !isNetworkPathReference(href)) links.add(href);
     const src = node.properties['src'];
     if (node.tagName === 'img' && typeof src === 'string' && isLocalReference(src)) images.add(src);
   });
-  return { links: [...links], images: [...images], tasks };
+  return { links: [...links], images: [...images], tasks, done };
 }
 
 const firstElement = (node: Element) => node.children.find((child): child is Element => child.type === 'element');
 const isCheckbox = (node: Element | undefined) => node?.tagName === 'input' && node.properties['type'] === 'checkbox';
 
 /** A list item whose box comes first: in the item itself (a tight list) or in its first paragraph (a loose one). */
-function isTaskItem(item: Element): boolean {
+function taskBox(item: Element): Element | null {
   const first = firstElement(item);
-  return isCheckbox(first) || (first?.tagName === 'p' && isCheckbox(firstElement(first)));
+  if (isCheckbox(first)) return first!;
+  const inner = first?.tagName === 'p' ? firstElement(first) : undefined;
+  return isCheckbox(inner) ? inner! : null;
 }
+const isTaskItem = (item: Element) => taskBox(item) !== null;
 
 const parsers = { markdown: articleParser(), mdx: articleParser({ mdx: remarkMdx }) };
 

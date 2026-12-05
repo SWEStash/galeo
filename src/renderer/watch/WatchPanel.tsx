@@ -12,6 +12,12 @@ export const WATCH_PANEL_ID = 'watch-panel';
 
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const kindText = (entry: WatchEntry) => (entry.opened ? `${entry.kind}, opened` : entry.kind);
+/** What a screen reader hears of an entry's tasks and changes since read (ADR-042), after its kind. */
+const factsText = (entry: WatchEntry) =>
+  [entry.tasks ? `${entry.tasks.done} of ${entry.tasks.total} tasks done` : null, entry.unread ? 'changed since you read it' : null]
+    .filter(Boolean)
+    .map((words) => `, ${words}`)
+    .join('');
 
 interface WatchPanelProps {
   state: WatchState;
@@ -32,6 +38,7 @@ export function WatchPanel({ state, platform, onClose, say, autoFocus = false }:
   const newWindow = useRef(false);
   const announcement = useArrivals(state.entries);
   const unopened = state.entries.some((entry) => !entry.opened);
+  const unread = state.entries.some((entry) => entry.unread);
 
   const listed = state.entries.length > 0;
   useEffect(() => {
@@ -96,14 +103,27 @@ export function WatchPanel({ state, platform, onClose, say, autoFocus = false }:
               <ListBoxItem
                 id={entry.id}
                 textValue={entry.name}
-                aria-label={`${entry.name}, ${kindText(entry)}, ${time(entry.at)}, in ${entry.folder || 'the folder itself'}`}
+                aria-label={`${entry.name}, ${kindText(entry)}${factsText(entry)}, ${time(entry.at)}, in ${entry.folder || 'the folder itself'}`}
                 className="watch-entry"
                 data-testid="watch-entry"
                 data-kind={entry.kind}
                 data-opened={entry.opened || undefined}
+                data-unread={entry.unread || undefined}
               >
                 <span className="watch-mark" aria-hidden="true" />
-                <span className="watch-name">{entry.name}</span>
+                <span className="watch-line">
+                  <span className="watch-name">{entry.name}</span>
+                  {entry.tasks && (
+                    <span className="watch-tasks" data-testid="watch-tasks" aria-hidden="true">
+                      {entry.tasks.done}/{entry.tasks.total}
+                    </span>
+                  )}
+                  {entry.unread && (
+                    <span className="watch-unread" data-testid="watch-unread" aria-hidden="true">
+                      changed since read
+                    </span>
+                  )}
+                </span>
                 <span className="watch-meta">
                   {kindText(entry)} · {time(entry.at)} · {entry.folder ? `${entry.folder}/` : './'}
                 </span>
@@ -122,6 +142,15 @@ export function WatchPanel({ state, platform, onClose, say, autoFocus = false }:
           onClick={() => void window.galeo.watch.openAllNew().catch(reportFailure(say, "The new files couldn't open"))}
         >
           Open all new
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          data-testid="watch-open-changed"
+          disabled={!unread}
+          onClick={() => void window.galeo.watch.openAllChanged().catch(reportFailure(say, "The changed files couldn't open"))}
+        >
+          Open all changed
         </button>
         <button type="button" className="quiet" data-testid="watch-stop" onClick={() => void window.galeo.watch.stop().catch(reportFailure(say, "Watching didn't stop"))}>
           Stop watching

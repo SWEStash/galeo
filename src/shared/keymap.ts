@@ -27,6 +27,8 @@ const BASE = {
   /** A watched folder (ADR-034): Ctrl+Shift+D, as Ctrl+Shift+W closes the window. */
   watchFolder: [],
   stopWatching: [],
+  /** The watched files changed since you read them (ADR-042). */
+  openAllChanged: [],
   toggleWatchPanel: ['CmdOrCtrl+Shift+D'],
   // Palette and the status bar's view menu (mouse paths review).
   viewRendered: [],

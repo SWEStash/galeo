@@ -26,6 +26,17 @@ describe('marksHandlers', () => {
     expect(await handlers['marks.lastSeen']([id], from(1))).toBe('seen text');
   });
 
+  it('says when a last-seen text was kept, so the watch panel can follow', async () => {
+    const onSeen = vi.fn();
+    let n = 0;
+    const records = new TabRegistry(() => `t${++n}`);
+    const store = { write: vi.fn(async () => {}), read: vi.fn(async () => null) };
+    const handlers = marksHandlers({ records, store: () => store, head: vi.fn(), decode, onSeen });
+    const { id } = records.open('/d/plan.md', 1);
+    await handlers['marks.seen']([id, 'text'], from(1));
+    await vi.waitFor(() => expect(onSeen).toHaveBeenCalledWith('/d/plan.md'));
+  });
+
   it("refuses another window's tab", async () => {
     const { records, handlers } = setup();
     const { id } = records.open('/d/plan.md', 1);

@@ -17,8 +17,10 @@ export function marksHandlers(deps: {
   store: (window: number) => Pick<SeenStore, 'read' | 'write'> | null;
   head: (file: string) => Promise<HeadBytes>;
   decode: Decode;
+  /** A new last-seen text of the file was kept: the watch panel's changed state follows (ADR-042). */
+  onSeen?: (file: string) => void;
 }): Pick<Handlers, MarksChannels> {
-  const { records, store, head, decode } = deps;
+  const { records, store, head, decode, onSeen } = deps;
   const fileOf = (id: string, window: number) => {
     const record = records.get(id, window);
     if (!record || record.kind === 'settings') throw new Error(UNKNOWN_DOCUMENT);
@@ -27,7 +29,9 @@ export function marksHandlers(deps: {
   return {
     'marks.seen': ([id, text], event) => {
       const file = fileOf(id, event.sender.id);
-      void store(event.sender.id)?.write(file, text);
+      void store(event.sender.id)
+        ?.write(file, text)
+        .then(() => onSeen?.(file));
     },
     'marks.lastSeen': async ([id], event) => {
       const file = fileOf(id, event.sender.id);

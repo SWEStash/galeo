@@ -41,7 +41,7 @@ describe('toggleTaskBox', () => {
   it("refuses when a line the parse calls a task item doesn't start with a box (raw HTML)", async () => {
     const text = '<ul><li><input type="checkbox"> raw</li></ul>\n';
     const fs = new FakeFileSystem({ '/d/plan.md': text });
-    const claims = async () => ({ links: [], images: [], tasks: [1] });
+    const claims = async () => ({ links: [], images: [], tasks: [1], done: 0 });
     expect(await toggle(fs, 1, hash(utf8(text)), claims)).toEqual({ kind: 'refused', reason: 'not-a-task' });
     expect(fs.saves).toEqual([]);
   });
