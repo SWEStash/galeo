@@ -5,7 +5,7 @@ fields. Ctrl+U shows the source, and Ctrl+\ shows both side by side ([Reading](r
 
 <picture>
   <source srcset="../../site/screenshots/markdown-dark.png" media="(prefers-color-scheme: dark)">
-  <img src="../../site/screenshots/markdown-light.png" alt="A Markdown plan rendered in galeo: a note callout, a table and a task list, with 2 of 4 tasks in the status bar">
+  <img src="../../site/screenshots/markdown-light.png" alt="A Markdown plan rendered in galeo, with 2 of 4 tasks counted in the status bar">
 </picture>
 
 ## Task boxes

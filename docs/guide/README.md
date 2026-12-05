@@ -4,7 +4,10 @@ galeo reads and edits Markdown, plain text and logs, and shows JSON, CSV, YAML, 
 source code: the plans, notes, logs and data that coding agents write. It never connects to the network.
 This guide covers Linux (Ubuntu 26.04, GNOME), with notes where the macOS and Windows previews differ.
 
-New to galeo? Start with [Getting started](getting-started.md).
+## Start here
+
+- [Getting started](getting-started.md): one round of following an agent's work, from opening its plan to
+  sending it your notes
 
 ## Set up
 

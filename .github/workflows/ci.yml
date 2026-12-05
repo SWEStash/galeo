@@ -62,6 +62,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:docs
+      # The user guide builds as the website's /docs/ pages: every link placed, every page in its sidebar (ADR-044).
+      - run: npm run check:guide
       # docs/dependencies.md lists every package and Action at the version in use (#87).
       - run: npm run check:deps
 
