@@ -10,7 +10,7 @@ const docs = path.resolve(import.meta.dirname, '../fixtures/docs');
 const files = ['basic.md', 'gfm.md', 'math.md'].map((name) => path.join(docs, name));
 
 const answer = (app: ElectronApplication, choice: string) => app.evaluate((_electron, value) => void (process.env['GALEO_TEST_MENU_CHOICE'] = value), choice);
-const menus = (app: ElectronApplication) => app.evaluate(() => (globalThis as { __galeoMenus?: { label: string; enabled?: boolean }[][] }).__galeoMenus ?? []);
+const menus = (app: ElectronApplication) => app.evaluate(() => (globalThis as { __galeoMenus?: { id: string; label: string; enabled?: boolean }[][] }).__galeoMenus ?? []);
 /** The window's tabs in order, by file name, as main holds them. */
 const names = (page: Page) => page.evaluate(async () => (await window.galeo.tabs.snapshot()).tabs.map((tab) => tab.path.split(/[\\/]/).at(-1)));
 
@@ -23,7 +23,7 @@ test('a right-click on a tab offers its commands; each runs on that tab, as its 
     await gfm.click({ button: 'right' });
     await expect.poll(async () => (await menus(app)).length).toBe(1);
     expect((await menus(app))[0]!.map((item) => `${item.label}${item.enabled === false ? ' (off)' : ''}`)).toEqual([
-      'Close tab', 'Close others', 'Reopen closed tab (off)', 'Move to new window', 'Move to window…', 'Copy path', 'Reveal in Files', 'Pin tab',
+      'Close tab', 'Close others', 'Reopen closed tab (off)', 'Move to new window', 'Move to window…', 'Copy path', 'Reveal in Files', 'Pin tab', 'Add to new group',
     ]);
 
     await answer(app, 'pin');
@@ -91,7 +91,7 @@ test('with the tabs on the left, a row and a collapsed marker offer the same men
     await expect(window.getByTestId('side-panel')).toHaveAttribute('data-collapsed', 'true');
     await window.getByRole('tab', { name: /gfm\.md/ }).click({ button: 'right' });
     await expect.poll(() => names(window)).toEqual(['math.md', 'gfm.md', 'basic.md']);
-    expect((await menus(app)).map((menu) => menu.at(-1)!.label)).toEqual(['Pin tab', 'Pin tab']);
+    expect((await menus(app)).map((menu) => menu.find((item) => item.id === 'pin')!.label)).toEqual(['Pin tab', 'Pin tab']);
   } finally {
     await close();
     removeTempHome(home);
@@ -106,7 +106,7 @@ test("a right-click on an overview card offers the same menu, for that card's ta
     const card = window.getByTestId('overview-card').filter({ hasText: 'math.md' });
     await card.click({ button: 'right' });
     await expect.poll(() => names(window)).toEqual(['math.md', 'basic.md', 'gfm.md']);
-    expect((await menus(app)).at(-1)!.at(-1)!.label).toBe('Pin tab');
+    expect((await menus(app)).at(-1)!.find((item) => item.id === 'pin')!.label).toBe('Pin tab');
     await expect(window.getByTestId('tab-overview')).toBeVisible();
     await expect(window.getByTestId('overview-card').first()).toContainText('math.md');
   } finally {

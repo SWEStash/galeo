@@ -42,6 +42,8 @@ export interface TabView extends DocumentRecord, TabViewState {
   crashed?: true;
   /** Pinned: in the block at the start of the window's tabs. */
   pinned?: true;
+  /** The id of its tab group (ADR-043); its group's tabs are next to each other. */
+  group?: string;
   /** File tabs, as sent to the page: the file's format and its folder as the reader sees it (`~/…`). */
   format?: FormatId;
   folder?: string;
@@ -55,7 +57,21 @@ export interface TabSnapshot {
   tabs: TabView[];
   /** The window's notes panel is open (ADR-041), as its session had it. */
   notesPanel?: true;
+  /** The window's tab groups (ADR-043), in the order their tabs come; absent when it has none. */
+  groups?: TabGroup[];
 }
+
+/** A tab group (ADR-043): a name the reader gave it, one of the accents by name, and whether it is collapsed. */
+export interface TabGroup {
+  id: string;
+  name: string;
+  /** An accent's name (`ACCENTS`): `Blue`, `Teal`… */
+  color: string;
+  collapsed?: true;
+}
+
+/** How long a group's name may be, once trimmed (ADR-043). */
+export const GROUP_NAME_MAX = 60;
 
 /**
  * Where a tab is scrolled, as it survives a re-render (ADR-002): the first visible block's source

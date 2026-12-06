@@ -11,9 +11,10 @@ const valid = {
       bounds: { x: 0, y: 0, width: 1100, height: 800, maximized: false },
       watch: { folder: '/home/me/reports', panel: true },
       notesPanel: true,
+      groups: [{ name: 'API docs', color: 'Teal', collapsed: true }],
       active: 0,
       tabs: [
-        tab,
+        { ...tab, group: 0 },
         {
           entries: [
             { path: '/d/b.txt', anchor: 'intro', encoding: 'windows-1252', position: { line: 3, offset: 0, heading: null, fraction: 0.1 }, view: 'source' },
@@ -54,6 +55,11 @@ describe('parseSession (SR-17)', () => {
     ['a watched folder given as a relative path', { ...valid, windows: [{ ...valid.windows[0]!, watch: { folder: 'reports', panel: true } }] }],
     ['a watched folder without its panel state', { ...valid, windows: [{ ...valid.windows[0]!, watch: { folder: '/r' } }] }],
     ['a watched folder carrying more than its path', { ...valid, windows: [{ ...valid.windows[0]!, watch: { folder: '/r', panel: false, entries: ['a.md'] } }] }],
+    ['a group without a name', { ...valid, windows: [{ ...valid.windows[0]!, groups: [{ name: '', color: 'Blue' }] }] }],
+    ['a group name past 60 characters', { ...valid, windows: [{ ...valid.windows[0]!, groups: [{ name: 'x'.repeat(61), color: 'Blue' }] }] }],
+    ['a group carrying more than its name, colour and state', { ...valid, windows: [{ ...valid.windows[0]!, groups: [{ name: 'G', color: 'Blue', tabs: ['/d/a.md'] }] }] }],
+    ['a collapsed state that is not true', { ...valid, windows: [{ ...valid.windows[0]!, groups: [{ name: 'G', color: 'Blue', collapsed: false }] }] }],
+    ['a negative group index', { ...valid, windows: [{ ...valid.windows[0]!, tabs: [{ ...tab, group: -1 }] }] }],
     ['a notes panel that is not true', { ...valid, windows: [{ ...valid.windows[0]!, notesPanel: false }] }],
     ['too many windows', { ...valid, windows: Array.from({ length: 51 }, () => valid.windows[0]!), focusOrder: [] }],
   ])('refuses %s', (_name, session) => {

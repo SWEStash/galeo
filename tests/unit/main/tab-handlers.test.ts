@@ -36,7 +36,7 @@ function setup(closedWindows: { at: number | null; reopened: number[] } = { at: 
   const timers: { at: number; run: () => void }[] = [];
   const menus: [string, number, { canReopen: boolean }][] = [];
   const handlers = tabHandlers({
-    menus: { tab: async (id, window, options) => (menus.push([id, window, options]), menuChoice) },
+    menus: { tab: async (id, window, options) => (menus.push([id, window, options]), menuChoice), groupMenu: async () => null, groupLabelMenu: async () => null },
     crashes,
     positioned: (window) => positioned.push(window),
     tabs,
@@ -99,6 +99,21 @@ describe("a tab's right-click menu", () => {
 });
 
 describe('tabHandlers', () => {
+  it('makes, renames and collapses groups of the sender window only, sending the snapshot again when refused (ADR-043)', () => {
+    const { handlers, tabs, a, b, resynced } = setup();
+    const group = handlers['tabs.groupCreate']([[a, b], 'Plans'], from(1)) as string;
+    expect(tabs.snapshot(1).groups).toEqual([{ id: group, name: 'Plans', color: 'Blue' }]);
+    handlers['tabs.groupRename']([group, 'Specs'], from(1));
+    handlers['tabs.groupCollapse']([group, true], from(1));
+    expect(tabs.snapshot(1).groups).toEqual([{ id: group, name: 'Specs', color: 'Blue', collapsed: true }]);
+    expect(resynced).toEqual([]);
+    expect(handlers['tabs.groupCreate']([[a], '  '], from(1))).toBeNull();
+    handlers['tabs.groupRename']([group, 'x'], from(2));
+    handlers['tabs.groupCollapse']([group, false], from(2));
+    expect(resynced).toEqual([1, 2, 2]);
+    expect(tabs.snapshot(1).groups![0]!.name).toBe('Specs');
+  });
+
   it('gives a window its own tabs only', async () => {
     const { handlers, tabs } = setup();
     tabs.open('/d/x.md', 2);

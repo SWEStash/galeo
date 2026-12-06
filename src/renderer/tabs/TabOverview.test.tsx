@@ -34,6 +34,7 @@ function fakeStore(active = 'b', dirty: string[] = []) {
     updated: new Set(),
     crashed: new Set(),
     dragging: false,
+    groups: [],
   };
   const listeners = new Set<() => void>();
   const store = {

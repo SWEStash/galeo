@@ -12,7 +12,8 @@ function setup() {
     activate: vi.fn(),
   } as unknown as TabStore;
   const chooseWindow = vi.fn();
-  return { store, chooseWindow, deps: { store, say: vi.fn(), chooseWindow } };
+  const newGroup = vi.fn();
+  return { store, chooseWindow, newGroup, deps: { store, say: vi.fn(), chooseWindow, newGroup } };
 }
 
 describe('runTabMenuChoice', () => {
@@ -34,6 +35,12 @@ describe('runTabMenuChoice', () => {
     runTabMenuChoice('move-to', 'b', deps);
     expect(store.activate).toHaveBeenCalledWith('b');
     expect(chooseWindow).toHaveBeenCalledOnce();
+  });
+
+  it('asks for a new group name beside the tab (ADR-043)', () => {
+    const { newGroup, deps } = setup();
+    runTabMenuChoice('group-new', 'a', deps);
+    expect(newGroup).toHaveBeenCalledWith('a');
   });
 
   it('does nothing for a dismissed menu or a tab that has gone', () => {

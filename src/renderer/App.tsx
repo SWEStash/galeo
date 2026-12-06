@@ -9,6 +9,8 @@ import { movableTab, moveShownTab } from './app/tab-moves';
 import { useOverlay } from './app/useOverlay';
 import { usePaletteActions } from './app/usePaletteActions';
 import { useTabShortcuts } from './app/useTabShortcuts';
+import { useTabGroups } from './app/useTabGroups';
+import { groupOfKey } from './tabs/groups';
 import { useTabsPosition } from './app/useTabsPosition';
 import { useTransientMessage } from './app/useTransientMessage';
 import { useUnsavedGuards } from './app/useUnsavedGuards';
@@ -242,6 +244,8 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
   const openPalette = useCallback(() => openOverlay('palette'), [openOverlay]);
   const { tabsLeft, panelWidth, collapsed, setCollapsed, keepPanelWidth } = useTabsPosition(settings?.settings.tabsPosition, settings?.settings.tabPanelWidth, setMessage);
   useTabShortcuts(store, openQuickOpen, settings?.settings.measure ?? 72, setMessage);
+  const groups = useTabGroups(store, setMessage);
+  const tabMenu = (id: string) => void showTabMenu(id, { store, say: setMessage, chooseWindow: () => openOverlay('moveTab'), newGroup: groups.newGroup });
   useUnsavedGuards(store);
   useCommands({
     commandPalette: openPalette,
@@ -315,7 +319,12 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
         orientation={tabsLeft ? 'vertical' : 'horizontal'}
         // Null only while the window has no tabs; no tab has the empty key.
         selectedKey={view.active ?? ''}
-        onSelectionChange={(key) => store.activate(String(key))}
+        // A group's label is a tab never selected: choosing it collapses or expands its group (ADR-043).
+        onSelectionChange={(key) => {
+          const group = groupOfKey(String(key));
+          if (group === null) store.activate(String(key));
+          else groups.collapse(group);
+        }}
         keyboardActivation="manual"
       >
         <TabBar
@@ -328,7 +337,8 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
           onSearchTabs={openTabSearch}
           onCommands={openPalette}
           onFilesDropped={(after) => landed({ after })}
-          onTabMenu={(id) => void showTabMenu(id, { store, say: setMessage, chooseWindow: () => openOverlay('moveTab') })}
+          onTabMenu={tabMenu}
+          groupActions={{ onGroupMenu: groups.groupMenu, onRenameGroup: groups.rename, onCollapseGroup: groups.collapse }}
           panel={tabsLeft ? { width: panelWidth, collapsed, onCollapsed: setCollapsed, onWidth: keepPanelWidth } : null}
           watch={watch.state && { count: unopenedCount(watch.state), open: watch.open, controls: WATCH_PANEL_ID, onToggle: watch.toggle }}
         />
@@ -406,11 +416,12 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
       </Tabs>
       {/* Outside the tabs: their collection is built by rendering their children once more. */}
       {watch.state && watch.open && watchSlot && createPortal(<WatchPanel state={watch.state} platform={platform} onClose={watch.close} say={setMessage} autoFocus={watch.focus} />, watchSlot)}
+      {groups.field}
       {overlay === 'quickOpen' && <QuickOpen platform={platform} onClose={closeOverlay} say={setMessage} />}
       {overlay === 'tabSearch' && <TabSearch onShow={store.activate} onReopen={store.reopenClosedTab} onClose={closeOverlay} say={setMessage} updated={view.updated} />}
       {overlay === 'tabOverview' && (
         <Suspense fallback={null}>
-          <TabOverview store={store} onClose={closeOverlay} onTabMenu={(id) => void showTabMenu(id, { store, say: setMessage, chooseWindow: () => openOverlay('moveTab') })} />
+          <TabOverview store={store} onClose={closeOverlay} onTabMenu={tabMenu} />
         </Suspense>
       )}
       {overlay === 'findAll' && (

@@ -187,6 +187,11 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'tabs.pin': (id, pinned) => void tabs.setPinned(id, WINDOW, pinned),
     'tabs.notesPanel': (open) => tabs.setNotesPanel(WINDOW, open),
     'tabs.menu': () => null,
+    'tabs.groupMenu': () => null,
+    'tabs.groupCreate': (ids, name) => tabs.createGroup(WINDOW, ids, name),
+    'tabs.groupLabelMenu': () => null,
+    'tabs.groupRename': (group, name) => void tabs.renameGroup(WINDOW, group, name),
+    'tabs.groupCollapse': (group, collapsed) => void tabs.setGroupCollapsed(WINDOW, group, collapsed),
     'tabs.close': (id) => {
       if (tabs.close(id, WINDOW)) grants.revoke(id, WINDOW);
     },

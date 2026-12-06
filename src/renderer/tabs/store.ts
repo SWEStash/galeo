@@ -4,7 +4,8 @@ import type { DocumentContent, DocumentRecord, TextEncoding } from '../../shared
 import type { FormatId, ViewMode } from '../../shared/formats';
 import { widthStep } from '../document/width';
 import { zoomStep } from '../document/zoom';
-import type { Place, ReaderWidth, ScrollAnchor, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
+import type { Place, ReaderWidth, ScrollAnchor, TabGroup, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
+import { showInstead } from './groups';
 import { ignoreFailure } from './closed-tab';
 import { clamp } from '../../shared/math';
 import type { VimMode } from '../edit/vim-keys';
@@ -52,6 +53,8 @@ export interface TabsView {
   active: string | null;
   /** Whether main's latest snapshot has the notes panel open (ADR-041); absent before the first. */
   notesPanel?: boolean;
+  /** The window's tab groups (ADR-043), in order, as main's latest snapshot has them and this window just changed them. */
+  groups: TabGroup[];
   /** Tabs with rendered content: the active one and the warm ones. The rest are hibernated. */
   rendered: ReadonlySet<string>;
   /** How many times main said a tab's file changed; each one reads it again. */
@@ -91,6 +94,9 @@ type TabsApi = Pick<
   | 'zoom'
   | 'width'
   | 'pin'
+  | 'groupCreate'
+  | 'groupRename'
+  | 'groupCollapse'
   | 'viewState'
   | 'renderAgain'
   | 'onChanged'
@@ -123,6 +129,14 @@ export interface TabStore {
   move(id: string, position: number): void;
   /** Pins or unpins the tab; main moves it into or out of the pinned block. */
   pin(id: string, pinned: boolean): void;
+  /** Makes a group of these tabs (ADR-043): its id once main made it, or null when main refused. */
+  createGroup(ids: string[], name: string): Promise<string | null>;
+  renameGroup(group: string, name: string): void;
+  /**
+   * Collapses or expands the group, here at once. Collapsing the shown tab's group shows the next visible
+   * tab first; false when there is none, and the group stays open.
+   */
+  collapseGroup(group: string, collapsed: boolean): boolean;
   reopenClosed(): void;
   /** Reopens one closed tab by the id tab search gave it (UX F16). */
   reopenClosedTab(id: string): void;
@@ -177,6 +191,7 @@ export function createTabStore(api: TabsApi): TabStore {
     updated: new Set(),
     crashed: new Set(),
     dragging: false,
+    groups: [],
   };
   const reloadTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const positions = new Map<string, ScrollAnchor>();
@@ -216,8 +231,14 @@ export function createTabStore(api: TabsApi): TabStore {
     for (const listener of listeners) listener();
   };
 
+  /** The groups with `group` collapsed or expanded. */
+  const withCollapsed = (group: string | undefined, collapsed: boolean) =>
+    view.groups.map((each) => (each.id !== group || Boolean(each.collapsed) === collapsed ? each : collapsed ? { ...each, collapsed: true as const } : { id: each.id, name: each.name, color: each.color }));
+
   const activateLocally = (active: string | null, tabs: DocumentRecord[], revision: number) => {
-    set({ revision, tabs, active });
+    // The shown tab never hides: its group expands, as main expands it when it hears (ADR-043).
+    const group = (tabs as TabView[]).find((tab) => tab.id === active)?.group;
+    set({ revision, tabs, active, groups: withCollapsed(group, false) });
     if (!active) return;
     reporting++;
     void api.activated(active).finally(() => reporting--);
@@ -283,7 +304,7 @@ export function createTabStore(api: TabsApi): TabStore {
         ...(tab.compare ? { compare: tab.compare } : {}),
       });
     }
-    view = { ...view, zooms, widths, crashed, notesPanel: snapshot.notesPanel === true };
+    view = { ...view, zooms, widths, crashed, notesPanel: snapshot.notesPanel === true, groups: snapshot.groups ?? [] };
     if (wanted && ids.includes(wanted)) {
       const id = wanted;
       wanted = null;
@@ -353,6 +374,23 @@ export function createTabStore(api: TabsApi): TabStore {
     },
     pin(id, pinned) {
       void api.pin(id, pinned);
+    },
+    createGroup(ids, name) {
+      return api.groupCreate(ids, name);
+    },
+    renameGroup(group, name) {
+      set({ groups: view.groups.map((each) => (each.id === group ? { ...each, name: name.trim() } : each)) });
+      void api.groupRename(group, name);
+    },
+    collapseGroup(group, collapsed) {
+      if (collapsed && shownTab(view)?.group === group) {
+        const instead = showInstead(view.tabs, view.groups, group);
+        if (instead === null) return false;
+        store.activate(instead);
+      }
+      set({ groups: withCollapsed(group, collapsed) });
+      void api.groupCollapse(group, collapsed);
+      return true;
     },
     moved(id, position) {
       positions.set(id, position);

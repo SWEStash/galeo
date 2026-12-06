@@ -5,6 +5,7 @@ import { HISTORY_DEPTH } from '../../core/tabs/registry';
 import { isProfileId } from '../../core/profiles/names';
 import type { Parse } from '../../core/settings/json-file';
 import { CHOSEN_ENCODINGS } from '../../shared/contracts';
+import { GROUP_NAME_MAX } from '../../shared/tabs';
 import { readerWidth, scrollAnchor, tabViewState, zoomLevel } from '../../shared/contracts/schemas';
 import { parserFor } from '../schemas/parse';
 
@@ -36,8 +37,13 @@ const tab = z
     zoom: zoomLevel.optional(),
     width: readerWidth.optional(),
     pinned: z.literal(true).optional(),
+    // An index into the window's groups (ADR-043); one naming no group is ignored on restore.
+    group: z.int().min(0).max(999).optional(),
   })
   .refine((value) => value.index < value.entries.length, 'index outside the history');
+
+// A colour that isn't an accent's name is read as the first accent on restore.
+const group = z.strictObject({ name: z.string().min(1).max(GROUP_NAME_MAX), color: z.string().max(40), collapsed: z.literal(true).optional() });
 
 const window = z
   .strictObject({
@@ -55,6 +61,7 @@ const window = z
     // Whether it still is a folder is checked when the window is restored (ADR-034).
     watch: z.strictObject({ folder: path, panel: z.boolean() }).optional(),
     notesPanel: z.literal(true).optional(),
+    groups: z.array(group).max(1000).optional(),
   })
   .refine((value) => value.active === null || value.active < value.tabs.length, 'active tab outside the tabs');
 

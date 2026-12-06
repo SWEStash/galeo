@@ -51,6 +51,9 @@ function setup(initial: TabSnapshot) {
       goTo = listener;
       return () => {};
     }),
+    groupCreate: vi.fn(async () => 'g1'),
+    groupRename: vi.fn().mockResolvedValue(undefined),
+    groupCollapse: vi.fn().mockResolvedValue(undefined),
   };
   const store = createTabStore(api);
   return {
@@ -65,6 +68,47 @@ function setup(initial: TabSnapshot) {
 }
 
 describe('createTabStore', () => {
+  describe('tab groups (ADR-043)', () => {
+    const grouped = (revision: number, active: string, collapsed = false): TabSnapshot => ({
+      revision,
+      active,
+      tabs: [tab('a'), { ...tab('b'), group: 'g' }, { ...tab('c'), group: 'g' }, tab('d')],
+      groups: [{ id: 'g', name: 'API docs', color: 'Teal', ...(collapsed ? { collapsed: true as const } : {}) }],
+    });
+
+    it("mirrors main's groups, and expands a collapsed group here at once when one of its tabs is shown", async () => {
+      const { store } = setup(grouped(1, 'a', true));
+      await store.start();
+      expect(store.getSnapshot().groups).toEqual([{ id: 'g', name: 'API docs', color: 'Teal', collapsed: true }]);
+      store.activate('c');
+      expect(store.getSnapshot().groups[0]!.collapsed).toBeUndefined();
+    });
+
+    it("shows the next visible tab before collapsing the shown tab's group, and refuses when there is none", async () => {
+      const { store, api } = setup(grouped(1, 'b'));
+      await store.start();
+      expect(store.collapseGroup('g', true)).toBe(true);
+      expect(store.getSnapshot().active).toBe('d');
+      expect(store.getSnapshot().groups[0]!.collapsed).toBe(true);
+      expect(api.groupCollapse).toHaveBeenCalledWith('g', true);
+
+      const alone = setup({ revision: 1, active: 'b', tabs: [{ ...tab('b'), group: 'g' }], groups: [{ id: 'g', name: 'G', color: 'Blue' }] });
+      await alone.store.start();
+      expect(alone.store.collapseGroup('g', true)).toBe(false);
+      expect(alone.store.getSnapshot().groups[0]!.collapsed).toBeUndefined();
+      expect(alone.api.groupCollapse).not.toHaveBeenCalled();
+    });
+
+    it('renames here at once and tells main; a new group is made by main', async () => {
+      const { store, api } = setup(grouped(1, 'a'));
+      await store.start();
+      store.renameGroup('g', ' Specs ');
+      expect(store.getSnapshot().groups[0]!.name).toBe('Specs');
+      expect(api.groupRename).toHaveBeenCalledWith('g', ' Specs ');
+      expect(await store.createGroup(['a'], 'New')).toBe('g1');
+    });
+  });
+
   it("keeps where main asked a tab to go until its document takes it, each ask with a new token (#88)", async () => {
     const { store, push, goTo } = setup(snapshot(1, ['a'], 'a'));
     await store.start();

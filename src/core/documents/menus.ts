@@ -1,4 +1,5 @@
-import { DOCUMENT_MENU_CHOICES, TAB_MENU_CHOICES, type DocumentMenuChoice, type DocumentMenuContext, type TabMenuChoice } from '../../shared/contracts/ipc';
+import { ACCENTS } from '../../shared/accents';
+import { DOCUMENT_MENU_CHOICES, GROUP_MENU_CHOICES, TAB_MENU_CHOICES, type DocumentMenuChoice, type DocumentMenuContext, type GroupMenuChoice, type TabMenuChoice } from '../../shared/contracts/ipc';
 import { UNKNOWN_DOCUMENT } from '../../shared/documents';
 import { canOpenWithDefaultApp } from '../links/open-with';
 import type { Clipboard, FileSystem, MenuItem, OsShell } from '../ports';
@@ -143,6 +144,7 @@ export class DocumentMenus {
       { id: 'copy-path', label: 'Copy path', enabled: file },
       { id: 'reveal', label: 'Reveal in Files', enabled: file },
       { id: 'pin', label: this.deps.tabs.pinned(id, window) ? 'Unpin tab' : 'Pin tab', enabled: file },
+      ...this.groupEntries(id, window),
     ]);
     // The tab may have closed while the menu was open.
     const now = this.deps.tabs.get(id, window);
@@ -151,7 +153,73 @@ export class DocumentMenus {
       this.act(choice, now.path);
       return null;
     }
+    if (this.actOnGroup(choice, id, window)) return null;
     return TAB_MENU_CHOICES.find((each) => each === choice) ?? null;
+  }
+
+  /** The tab's group entries alone (Ctrl+Shift+G, ADR-043): main adds and removes; a new group goes back to the page. */
+  async groupMenu(id: string, window: number): Promise<'group-new' | null> {
+    if (!this.deps.tabs.get(id, window)) throw new Error(UNKNOWN_DOCUMENT);
+    const entries = this.groupEntries(id, window);
+    if (entries.length === 0) return null;
+    const choice = await this.deps.showMenu(window, entries);
+    if (!this.deps.tabs.get(id, window) || this.actOnGroup(choice, id, window)) return null;
+    return choice === 'group-new' ? choice : null;
+  }
+
+  /**
+   * A tab group's menu (ADR-043): main recolours and ungroups; collapsing, renaming and closing its tabs
+   * go back to the page, which keeps the shown tab in view and asks for the name in place.
+   */
+  async groupLabelMenu(group: string, window: number): Promise<GroupMenuChoice | null> {
+    const snapshot = this.deps.tabs.snapshot(window);
+    const found = snapshot.groups?.find((each) => each.id === group);
+    if (!found) return null;
+    const count = snapshot.tabs.filter((tab) => tab.group === group).length;
+    const choice = await this.deps.showMenu(window, [
+      found.collapsed ? { id: 'expand', label: 'Expand' } : { id: 'collapse', label: 'Collapse' },
+      { id: 'rename', label: 'Rename…' },
+      { id: 'colour', label: 'Colour', submenu: ACCENTS.map((accent) => ({ id: `colour:${accent.name}`, label: accent.name, checked: accent.name === found.color })) },
+      { id: 'ungroup', label: 'Ungroup' },
+      { id: 'close-tabs', label: count === 1 ? 'Close 1 tab' : `Close ${count} tabs` },
+    ]);
+    if (choice?.startsWith('colour:')) {
+      this.deps.tabs.recolorGroup(window, group, choice.slice('colour:'.length));
+      return null;
+    }
+    if (choice === 'ungroup') {
+      this.deps.tabs.ungroup(window, group);
+      return null;
+    }
+    return GROUP_MENU_CHOICES.find((each) => each === choice) ?? null;
+  }
+
+  /** Add to new group, Add to group ▸ the window's other groups, and Remove from its own: never for a pinned or settings tab. */
+  private groupEntries(id: string, window: number): MenuItem[] {
+    const snapshot = this.deps.tabs.snapshot(window);
+    const tab = snapshot.tabs.find((each) => each.id === id);
+    if (!tab || tab.pinned || tab.kind === 'settings') return [];
+    const groups = snapshot.groups ?? [];
+    const others = groups.filter((group) => group.id !== tab.group);
+    const own = groups.find((group) => group.id === tab.group);
+    return [
+      { id: 'group-new', label: 'Add to new group' },
+      ...(others.length > 0 ? [{ id: 'group-add', label: 'Add to group', submenu: others.map((group) => ({ id: `group-add:${group.id}`, label: group.name })) }] : []),
+      ...(own ? [{ id: 'group-remove', label: `Remove from ${own.name}` }] : []),
+    ];
+  }
+
+  /** Adds or removes as chosen; false for any other choice. */
+  private actOnGroup(choice: string | null, id: string, window: number): boolean {
+    if (choice?.startsWith('group-add:')) {
+      this.deps.tabs.addToGroup(id, window, choice.slice('group-add:'.length));
+      return true;
+    }
+    if (choice === 'group-remove') {
+      this.deps.tabs.removeFromGroup(id, window);
+      return true;
+    }
+    return false;
   }
 
   private act(choice: string | null, path: string): void {

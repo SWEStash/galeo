@@ -3,4 +3,8 @@ export interface MenuItem {
   id: string;
   label: string;
   enabled?: boolean;
+  /** A tick beside it: the one chosen of a set (a group's colour). */
+  checked?: boolean;
+  /** Its entries, shown beside it; its own `id` is never chosen. */
+  submenu?: readonly MenuItem[];
 }

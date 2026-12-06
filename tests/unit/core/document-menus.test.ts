@@ -191,7 +191,7 @@ describe('DocumentMenus.tab (UX F4)', () => {
   it('lists the tab commands, Reopen only when something closed and the moves only with another tab', async () => {
     const { menus, shown, id } = setup(null);
     expect(await menus.tab(id, 1, { canReopen: false })).toBeNull();
-    expect(entries(shown)).toEqual(['Close tab', 'Close others (off)', 'Reopen closed tab (off)', 'Move to new window (off)', 'Move to window… (off)', 'Copy path', 'Reveal in Files', 'Pin tab']);
+    expect(entries(shown)).toEqual(['Close tab', 'Close others (off)', 'Reopen closed tab (off)', 'Move to new window (off)', 'Move to window… (off)', 'Copy path', 'Reveal in Files', 'Pin tab', 'Add to new group']);
   });
 
   it('offers Close others only while another unpinned tab is open', async () => {
@@ -226,7 +226,7 @@ describe('DocumentMenus.tab (UX F4)', () => {
     const reveal = setup('reveal');
     expect(await reveal.menus.tab(reveal.id, 1, { canReopen: false })).toBeNull();
     expect(reveal.shell.calls).toEqual([{ method: 'revealInFileManager', target: '/d/plans/plan.md' }]);
-    for (const choice of ['close', 'close-others', 'reopen', 'move-new', 'move-to', 'pin'] as const) {
+    for (const choice of ['close', 'close-others', 'reopen', 'move-new', 'move-to', 'pin', 'group-new'] as const) {
       const each = setup(choice);
       expect(await each.menus.tab(each.id, 1, { canReopen: true })).toBe(choice);
     }
@@ -274,5 +274,64 @@ describe('DocumentMenus.document with spell check (#52)', () => {
     const word = setup(null, undefined, 'linux', undefined, { editing: true, spelling: { word: '', suggestions: [] } });
     await word.menus.document(word.id, 1, context);
     expect([reading.shown[0]!.items[0]!.id, word.shown[0]!.items[0]!.id]).toEqual(['back', 'back']);
+  });
+});
+
+describe('DocumentMenus tab groups (ADR-043)', () => {
+  it("offers the window's other groups to add to, and its own to remove from; nothing for a pinned or settings tab", async () => {
+    const { menus, tabs, shown, id } = setup(null);
+    const other = tabs.open('/d/other.md', 1).id;
+    tabs.createGroup(1, [other], 'Specs');
+    const own = tabs.createGroup(1, [id], 'Plans')!;
+    await menus.tab(id, 1, { canReopen: false });
+    expect(shown[0]!.items.slice(-3)).toEqual([
+      { id: 'group-new', label: 'Add to new group' },
+      { id: 'group-add', label: 'Add to group', submenu: [{ id: `group-add:${tabs.snapshot(1).groups![1]!.id}`, label: 'Specs' }] },
+      { id: 'group-remove', label: 'Remove from Plans' },
+    ]);
+    tabs.setPinned(other, 1, true);
+    expect(await menus.groupMenu(other, 1)).toBeNull();
+    expect(shown).toHaveLength(1);
+    expect(own).toBeTruthy();
+  });
+
+  it('adds to and removes from a group in main, handing only a new group back to the page', async () => {
+    const joined = setup('group-add:id-3');
+    const second = joined.tabs.open('/d/other.md', 1).id;
+    const group = joined.tabs.createGroup(1, [second], 'Specs')!;
+    expect(group).toBe('id-3');
+    expect(await joined.menus.groupMenu(joined.id, 1)).toBeNull();
+    expect(joined.tabs.snapshot(1).tabs.map((tab) => tab.group)).toEqual([group, group]);
+
+    const removed = setup('group-remove');
+    removed.tabs.createGroup(1, [removed.id], 'Solo');
+    expect(await removed.menus.groupMenu(removed.id, 1)).toBeNull();
+    expect(removed.tabs.snapshot(1).groups).toBeUndefined();
+
+    const created = setup('group-new');
+    expect(await created.menus.groupMenu(created.id, 1)).toBe('group-new');
+  });
+
+  it("shows a group's menu: recolours and ungroups in main, hands collapse, rename and close back", async () => {
+    const menuOf = async (choice: string) => {
+      const each = setup(choice);
+      const group = each.tabs.createGroup(1, [each.id], 'Plans')!;
+      return { each, group, answer: await each.menus.groupLabelMenu(group, 1) };
+    };
+    const { each, answer } = await menuOf('colour:Green');
+    expect(answer).toBeNull();
+    expect(each.shown[0]!.items.map((item) => item.label)).toEqual(['Collapse', 'Rename…', 'Colour', 'Ungroup', 'Close 1 tab']);
+    expect(each.shown[0]!.items[2]!.submenu!.find((item) => item.checked)).toMatchObject({ label: 'Blue' });
+    expect(each.tabs.snapshot(1).groups![0]!.color).toBe('Green');
+    const ungrouped = await menuOf('ungroup');
+    expect(ungrouped.answer).toBeNull();
+    expect(ungrouped.each.tabs.snapshot(1).groups).toBeUndefined();
+    for (const choice of ['collapse', 'rename', 'close-tabs'] as const) expect((await menuOf(choice)).answer).toBe(choice);
+    const collapsed = setup('expand');
+    const group = collapsed.tabs.createGroup(1, [collapsed.id], 'Plans')!;
+    collapsed.tabs.setGroupCollapsed(1, group, true);
+    expect(await collapsed.menus.groupLabelMenu(group, 1)).toBe('expand');
+    expect(collapsed.shown[0]!.items[0]).toEqual({ id: 'expand', label: 'Expand' });
+    expect(await collapsed.menus.groupLabelMenu('no-such-group', 1)).toBeNull();
   });
 });

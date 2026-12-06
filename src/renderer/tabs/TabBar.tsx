@@ -6,7 +6,7 @@ import { setMarkerTip, StripHost, usePanelPeek, type PanelProps } from './SidePa
 import { titleText } from './side-panel';
 import type { TabStore, TabsView } from './store';
 import { overflowEdges, wheelScroll } from './strip';
-import { TabStrip } from './TabStrip';
+import { TabStrip, type GroupActions } from './TabStrip';
 
 const SIDE_PANEL_ID = 'side-tab-panel';
 
@@ -33,6 +33,7 @@ export function TabBar({
   onCommands,
   onFilesDropped,
   onTabMenu,
+  groupActions,
   panel,
   watch,
 }: {
@@ -53,6 +54,8 @@ export function TabBar({
   onFilesDropped?: (after: string | null) => void;
   /** A tab's right-click menu was asked for (UX F4). */
   onTabMenu?: (id: string) => void;
+  /** A group label's menu, rename and collapse (ADR-043). */
+  groupActions?: GroupActions;
   /** The side panel, when the profile puts its tabs on the left. */
   panel?: PanelProps | null;
   /** The watched folder's button, while the window watches one (ADR-034). */
@@ -157,6 +160,7 @@ export function TabBar({
           view={view}
           store={store}
           {...(onTabMenu ? { onTabMenu } : {})}
+          {...groupActions}
           layout={!panel ? 'bar' : markers ? 'markers' : 'rows'}
           stripRef={listRef}
           onMarkerTip={setMarkerTip}

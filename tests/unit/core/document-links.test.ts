@@ -112,6 +112,16 @@ describe('DocumentLinks.follow', () => {
     expect(records.back(opened, 1)).toEqual({ path: '/d/next.md', anchor: 'scope' });
   });
 
+  it('opens a linked file from a grouped tab right after it, in its group (ADR-043)', async () => {
+    const { links, records, id } = setup();
+    const group = records.createGroup(1, [id], 'Plan')!;
+    expect(await links.follow(id, 1, 'next.md', 'background')).toEqual({ kind: 'opened' });
+    expect(records.snapshot(1).tabs.map((tab) => [tab.path, tab.group])).toEqual([
+      ['/d/plan.md', group],
+      ['/d/next.md', group],
+    ]);
+  });
+
   it('opens an anchor of this document in a new tab too', async () => {
     const { links, records, id } = setup();
     expect(await links.follow(id, 1, '#intro', 'background')).toEqual({ kind: 'opened' });

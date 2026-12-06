@@ -32,6 +32,20 @@ first, show a pin, stay loaded (unless memory runs short), and stay pinned after
 unpin tab* in the palette does the same for the shown tab. The profile menu also opens a new window
 and Settings.
 
+## Tab groups
+
+Tabs can be put in groups. Ctrl+Shift+G (*Group tab…* in the palette), or a tab's menu, offers *Add to
+new group*, which asks for the group's name beside the tab, *Add to group* for the window's other
+groups, and *Remove from* its own. A group has a name and a colour: in the bar its label stands before
+its tabs, which carry its colour along their bottom edge; in the side panel it is a header row, with its
+tabs indented under a line of its colour. Click its label, or press Enter or Space on it, to collapse
+the group: its tabs hide but stay open, and showing one of them (Ctrl+1–9, tab search, a link)
+expands the group again. Collapsing the group of the tab on show shows the next tab first. F2, or a
+double-click on the label, renames it; in the side panel ← and → collapse and expand it. The label's menu
+(right-click, or Shift+F10) also changes the colour, ungroups the tabs, or closes them all. Pinned tabs
+are never in a group: pinning a tab takes it out. A tab opened from a link in a grouped tab joins that
+group; any other new tab stays out of groups. Groups come back with the session.
+
 ## Tabs on the left
 
 A profile can put its tabs on the left instead (Settings → **Window** → Tabs: Left, or *Put tabs on the left*

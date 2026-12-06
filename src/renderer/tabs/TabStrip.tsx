@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { isTextDropItem, Tab, TabList, useDrag, useDrop } from 'react-aria-components';
-import type { TabView } from '../../shared/tabs';
+import type { TabGroup, TabView } from '../../shared/tabs';
 import { tabLabels } from '../../shared/tab-labels';
 import { editors } from '../edit/editors';
 import { Icon } from '../ui/icons';
 import { watchDragExit } from './drag-exit';
 import { fromGaleo, TAB_TYPE } from './drag-types';
+import { groupColor, groupKey, orderIndex, placeInGroup, stripItems } from './groups';
 import { flagsOf, indicators, type TabFlags } from './indicators';
 import { markerOf, rowName } from './side-panel';
 import type { TabStatus, TabStore, TabsView } from './store';
@@ -16,6 +17,16 @@ import { edgeScroll, insertion, spanOf, type Axis } from './strip';
  * panel's markers (ADR-023).
  */
 type TabLayout = 'bar' | 'rows' | 'markers';
+
+/** What the window does with a group label (ADR-043). */
+export interface GroupActions {
+  /** Its menu was asked for (right-click, Shift+F10). */
+  onGroupMenu?: (group: string) => void;
+  /** It asked to be renamed (F2, a double-click). */
+  onRenameGroup?: (group: string) => void;
+  /** ←/→ on a side panel group header: collapse or expand. */
+  onCollapseGroup?: (group: string, collapsed: boolean) => void;
+}
 
 /** A marker the keyboard or the pointer is on: the side panel shows its tooltip beside it. */
 export interface MarkerTip {
@@ -37,6 +48,9 @@ export function TabStrip({
   onFilesDropped,
   onMarkerTip,
   onTabMenu,
+  onGroupMenu,
+  onRenameGroup,
+  onCollapseGroup,
   trailing,
 }: {
   view: TabsView;
@@ -48,6 +62,12 @@ export function TabStrip({
   onMarkerTip?: (tip: MarkerTip | null) => void;
   /** A tab's right-click menu (or the context-menu key on it) was asked for. */
   onTabMenu?: (id: string) => void;
+  /** A group label's menu was asked for (right-click, Shift+F10), by its group id (ADR-043). */
+  onGroupMenu?: (group: string) => void;
+  /** A group label asked to be renamed (F2, a double-click). */
+  onRenameGroup?: (group: string) => void;
+  /** ←/→ on a side panel group header: collapse or expand. */
+  onCollapseGroup?: (group: string, collapsed: boolean) => void;
   /** Drawn after the last tab, inside the strip (the bar's +), so the strip still takes drops after it. */
   trailing?: ReactNode;
 }) {
@@ -55,11 +75,14 @@ export function TabStrip({
   const labels = tabLabels(view.tabs.map((tab) => tab.path));
   const [caret, setCaret] = useState<{ index: number; offset: number } | null>(null);
 
+  // The caret sits between the tabs on show; where that is in the whole order skips group labels and hidden tabs.
   const insertionAt = (at: number) => {
     const list = stripRef.current!;
-    const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => spanOf(tab.getBoundingClientRect(), axis));
+    const shown = [...list.querySelectorAll<HTMLElement>('[role="tab"][data-tab-id]')];
+    const tabs = shown.map((tab) => spanOf(tab.getBoundingClientRect(), axis));
     const box = list.getBoundingClientRect();
-    return axis === 'x' ? insertion(at, { start: box.left, scroll: list.scrollLeft }, tabs) : insertion(at, { start: box.top, scroll: list.scrollTop }, tabs);
+    const found = axis === 'x' ? insertion(at, { start: box.left, scroll: list.scrollLeft }, tabs) : insertion(at, { start: box.top, scroll: list.scrollTop }, tabs);
+    return { ...found, index: orderIndex(view.tabs, shown.map((tab) => tab.dataset['tabId']!), found.index) };
   };
 
   // A drag held near either end of a strip that scrolls moves it that way, a step a frame, and the caret
@@ -157,6 +180,15 @@ export function TabStrip({
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    const label = (event.target as HTMLElement).closest<HTMLElement>('[data-group-id]');
+    if (label) {
+      const group = label.dataset['groupId']!;
+      if (event.key === 'F2') {
+        event.preventDefault();
+        onRenameGroup?.(group);
+      }
+      return;
+    }
     const tab = (event.target as HTMLElement).closest<HTMLElement>('[data-tab-id]');
     if (event.key === 'Delete' && tab) {
       event.preventDefault();
@@ -164,24 +196,44 @@ export function TabStrip({
     }
   };
 
+  // ←/→ on a side panel group header collapse and expand it; the list would take them first.
+  const onKeyDownCapture = (event: KeyboardEvent) => {
+    const label = (event.target as HTMLElement).closest<HTMLElement>('[data-group-id]');
+    if (!label || layout !== 'rows' || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onCollapseGroup?.(label.dataset['groupId']!, event.key === 'ArrowLeft');
+  };
+
   return (
-    <div className="tab-strip" data-axis={axis} ref={stripRef} {...dropProps} onKeyDown={onKeyDown}>
-      <TabList aria-label="Open documents" className="tab-list" items={view.tabs.map((tab, index) => ({ ...tab, label: tab.kind === 'settings' ? 'Settings' : labels[index]! }))}>
-        {(tab) => (
-          <TabItem
-            tab={tab}
-            label={layout === 'bar' ? tab.label : rowName(tab)}
-            layout={layout}
-            status={view.statuses.get(tab.id)}
-            hibernated={!view.rendered.has(tab.id)}
-            flags={flagsOf(view, tab.id)}
-            onClose={() => store.close(tab.id)}
-            onDragStart={dragStarted}
-            onDragEnd={dragEnded}
-            onMarkerTip={onMarkerTip}
-            onMenu={onTabMenu && (() => onTabMenu(tab.id))}
-          />
-        )}
+    <div className="tab-strip" data-axis={axis} ref={stripRef} {...dropProps} onKeyDown={onKeyDown} onKeyDownCapture={onKeyDownCapture}>
+      <TabList aria-label="Open documents" className="tab-list" items={stripItems(view.tabs, view.groups, view.active)}>
+        {(item) =>
+          item.kind === 'group' ? (
+            <GroupLabel
+              group={item.group}
+              count={item.count}
+              layout={layout}
+              onMenu={onGroupMenu && (() => onGroupMenu(item.group.id))}
+              onRename={onRenameGroup && (() => onRenameGroup(item.group.id))}
+            />
+          ) : (
+            <TabItem
+              tab={item.tab}
+              label={layout === 'bar' ? (item.tab.kind === 'settings' ? 'Settings' : labels[item.index]!) : rowName(item.tab)}
+              inGroup={placeInGroup(view.tabs, view.groups, item.tab.id)}
+              layout={layout}
+              status={view.statuses.get(item.id)}
+              hibernated={!view.rendered.has(item.id)}
+              flags={flagsOf(view, item.id)}
+              onClose={() => store.close(item.id)}
+              onDragStart={dragStarted}
+              onDragEnd={dragEnded}
+              onMarkerTip={onMarkerTip}
+              onMenu={onTabMenu && (() => onTabMenu(item.id))}
+            />
+          )
+        }
       </TabList>
       {trailing}
       {caret && <div className="tab-caret" data-testid="tab-caret" style={axis === 'x' ? { left: caret.offset } : { top: caret.offset }} />}
@@ -192,6 +244,7 @@ export function TabStrip({
 function TabItem({
   tab,
   label,
+  inGroup,
   layout,
   status,
   hibernated,
@@ -204,6 +257,8 @@ function TabItem({
 }: {
   tab: TabView;
   label: string;
+  /** Its group and place in it (ADR-043): a colour edge, and "group API docs, 1 of 2" after its name. */
+  inGroup: { group: TabGroup; at: number; of: number } | null;
   layout: TabLayout;
   status: TabStatus | undefined;
   hibernated: boolean;
@@ -242,6 +297,7 @@ function TabItem({
   // A pinned tab shows a pin before its name; a screen reader hears "pinned" after it.
   const pin = tab.pinned && <Icon name="pin" className="tab-pin" />;
   const pinned = tab.pinned && <span className="visually-hidden">, pinned</span>;
+  const grouped = inGroup && <span className="visually-hidden">{`, group ${inGroup.group.name}, ${inGroup.at} of ${inGroup.of}`}</span>;
 
   // A collapsed marker's tooltip: on the pointer, and on keyboard focus (not after a click).
   const tipText = [folder ? `${label} · ${folder}` : label, ...shown.map((each) => each.words)].join(', ');
@@ -285,6 +341,7 @@ function TabItem({
       data-dragging={isDragging || undefined}
       data-hibernated={hibernated || undefined}
       data-missing={status?.state === 'missing' || undefined}
+      {...(inGroup ? { 'data-group': inGroup.group.id, style: { '--group-color': groupColor(inGroup.group) } as CSSProperties } : {})}
       {...markerFocus}
       // A middle press over the scrolling strip starts Chromium's autoscroll on Windows, and the
       // middle click that closes the tab never comes.
@@ -300,7 +357,7 @@ function TabItem({
       }
     >
       {layout === 'markers' ? (
-        <MarkerContent tab={tab} label={label} folder={folder} status={status} flags={flags} grab={{ ...dragProps, onAuxClick, onPointerEnter: (event: PointerEvent<Element>) => showTip(event.currentTarget), onPointerLeave: () => onMarkerTip?.(null) }}>
+        <MarkerContent tab={tab} label={inGroup ? `${label}, group ${inGroup.group.name}, ${inGroup.at} of ${inGroup.of}` : label} folder={folder} status={status} flags={flags} grab={{ ...dragProps, onAuxClick, onPointerEnter: (event: PointerEvent<Element>) => showTip(event.currentTarget), onPointerLeave: () => onMarkerTip?.(null) }}>
           {marks}
         </MarkerContent>
       ) : layout === 'rows' ? (
@@ -311,6 +368,7 @@ function TabItem({
               {pin}
               <span className="tab-label">{label}</span>
               {pinned}
+              {grouped}
               {marks}
             </span>
             {folder && (
@@ -331,6 +389,7 @@ function TabItem({
               {label}
             </span>
             {pinned}
+            {grouped}
             {marks}
           </span>
           {/* A pinned tab keeps its room for the name: it closes by keys, the menu or a middle click. */}
@@ -378,5 +437,67 @@ function MarkerContent({
       </span>
       <span className="tab-marker-marks">{children}</span>
     </span>
+  );
+}
+
+/**
+ * A tab group's label (ADR-043): one more stop among the tabs. It is a tab of the list that is never
+ * selected: choosing it collapses or expands its group (the window routes its key), and a screen reader
+ * hears its name, its tab count and whether it is expanded. React Aria passes no aria-expanded through,
+ * so a ref sets it.
+ */
+function GroupLabel({
+  group,
+  count,
+  layout,
+  onMenu,
+  onRename,
+}: {
+  group: TabGroup;
+  count: number;
+  layout: TabLayout;
+  onMenu: (() => void) | undefined;
+  onRename: (() => void) | undefined;
+}) {
+  const expanded = !group.collapsed;
+  const tabs = count === 1 ? '1 tab' : `${count} tabs`;
+  return (
+    <Tab
+      id={groupKey(group.id)}
+      ref={(node: HTMLDivElement | null) => node?.setAttribute('aria-expanded', String(expanded))}
+      className="tab-group-label"
+      data-group-id={group.id}
+      data-layout={layout}
+      data-collapsed={group.collapsed || undefined}
+      style={{ '--group-color': groupColor(group) } as CSSProperties}
+      onDoubleClick={onRename}
+      onContextMenu={
+        onMenu &&
+        ((event: MouseEvent) => {
+          event.preventDefault();
+          onMenu();
+        })
+      }
+    >
+      {layout === 'markers' ? (
+        <>
+          <span className="tab-group-marker" aria-hidden="true" title={`${group.name} · ${tabs}`} />
+          <span className="visually-hidden">{`${group.name}, tab group, ${tabs}`}</span>
+        </>
+      ) : (
+        // The colour is never the only cue: the name shows, and a collapsed group its count too.
+        <span className="tab-group-name">
+          <span className="tab-group-dot" aria-hidden="true" />
+          <span className="tab-group-text">{group.name}</span>
+          <span className="visually-hidden">{`, tab group, ${tabs}`}</span>
+          {(layout === 'rows' || group.collapsed) && (
+            <span className="tab-group-count" aria-hidden="true">
+              {count}
+            </span>
+          )}
+          {layout === 'rows' && <Icon name="chevron-down" className="tab-group-chevron" />}
+        </span>
+      )}
+    </Tab>
   );
 }

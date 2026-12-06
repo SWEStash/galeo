@@ -718,6 +718,7 @@ the native menu on the active tab.
 | Full width (v0.3) | palette | Toggles back to the setting |
 | Move tab to new window / to window… (v0.3) | palette | F15; (v0.7) also the tab's right-click menu |
 | Pin or unpin tab (v0.7) | palette | F4; also the tab's right-click menu |
+| Group tab… (v0.12) | Ctrl+Shift+G | F22: Add to new group, Add to group, Remove from group, for the shown tab; also the tab's right-click menu |
 | Copy as rich text, Export to PDF… (v0.7) | palette | Rendered Markdown; also the document's menu |
 | Show rendered / source / split view, Toggle follow (logs) (v0.7) | palette | The status bar's view menu and Follow toggle (F10) |
 | Expand all nodes / Collapse all nodes / Copy JSON path (v0.3) | palette | JSON tree, F14 |
