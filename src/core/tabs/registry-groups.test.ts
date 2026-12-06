@@ -179,3 +179,28 @@ describe('tab groups (ADR-043)', () => {
     expect(tabs.snapshot(1).groups).toEqual([{ id: expect.any(String), name: 'G', color: 'Blue' }]);
   });
 });
+
+describe('grouping by name (ADR-043: Group tabs by folder)', () => {
+  it('makes one group per name, joins a group already so named, and leaves pinned, grouped and unnamed tabs alone', () => {
+    const { tabs, ids } = windowOf('a', 'b', 'c', 'd', 'e', 'f');
+    tabs.createGroup(1, [ids['f']!], 'acme');
+    tabs.createGroup(1, [ids['e']!], 'Mine');
+    tabs.setPinned(ids['a']!, 1, true);
+    const names = new Map([
+      [ids['a']!, 'acme'],
+      [ids['b']!, 'acme / docs'],
+      [ids['c']!, 'acme'],
+      [ids['d']!, 'acme / docs'],
+      [ids['e']!, 'acme'],
+    ]);
+    expect(tabs.groupByNames(1, names)).toBe(3);
+    expect(order(tabs)).toEqual(['a', 'b:acme / docs', 'd:acme / docs', 'e:Mine', 'f:acme', 'c:acme']);
+    expect(tabs.snapshot(1).groups!.map((group) => group.name)).toEqual(['acme / docs', 'Mine', 'acme']);
+  });
+
+  it('changes nothing when no tab is named', () => {
+    const { tabs } = windowOf('a', 'b');
+    expect(tabs.groupByNames(1, new Map())).toBe(0);
+    expect(order(tabs)).toEqual(['a', 'b']);
+  });
+});

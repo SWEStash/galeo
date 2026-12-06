@@ -23,7 +23,7 @@ test('a right-click on a tab offers its commands; each runs on that tab, as its 
     await gfm.click({ button: 'right' });
     await expect.poll(async () => (await menus(app)).length).toBe(1);
     expect((await menus(app))[0]!.map((item) => `${item.label}${item.enabled === false ? ' (off)' : ''}`)).toEqual([
-      'Close tab', 'Close others', 'Reopen closed tab (off)', 'Move to new window', 'Move to window…', 'Copy path', 'Reveal in Files', 'Pin tab', 'Add to new group',
+      'Close tab', 'Close others', 'Reopen closed tab (off)', 'Move to new window', 'Move to window…', 'Copy path', 'Reveal in Files', 'Pin tab', 'Add to new group', 'Group tabs by folder',
     ]);
 
     await answer(app, 'pin');

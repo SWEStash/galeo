@@ -37,6 +37,8 @@ function setup(closedWindows: { at: number | null; reopened: number[] } = { at: 
   const menus: [string, number, { canReopen: boolean }][] = [];
   const handlers = tabHandlers({
     menus: { tab: async (id, window, options) => (menus.push([id, window, options]), menuChoice), groupMenu: async () => null, groupLabelMenu: async () => null },
+    // a.md and c.md are in the repository `d`; b.md is outside any.
+    folderGroup: async (path) => (path.endsWith('b.md') ? null : 'd'),
     crashes,
     positioned: (window) => positioned.push(window),
     tabs,
@@ -112,6 +114,19 @@ describe('tabHandlers', () => {
     handlers['tabs.groupCollapse']([group, false], from(2));
     expect(resynced).toEqual([1, 2, 2]);
     expect(tabs.snapshot(1).groups![0]!.name).toBe('Specs');
+  });
+
+  it("groups the sender window's loose tabs by folder, leaving files outside a repository loose (ADR-043)", async () => {
+    const { handlers, tabs, a, b } = setup();
+    const c = tabs.open('/d/c.md', 1).id;
+    tabs.open('/d/e.md', 2);
+    expect(await handlers['tabs.groupByFolder']([], from(1))).toBe(2);
+    const snapshot = tabs.snapshot(1);
+    expect(snapshot.groups!.map((group) => group.name)).toEqual(['d']);
+    expect(snapshot.tabs.filter((tab) => tab.group).map((tab) => tab.id).sort()).toEqual([a, c].sort());
+    expect(snapshot.tabs.find((tab) => tab.id === b)!.group).toBeUndefined();
+    expect(tabs.snapshot(2).groups ?? []).toEqual([]);
+    expect(await handlers['tabs.groupByFolder']([], from(1))).toBe(0);
   });
 
   it('gives a window its own tabs only', async () => {

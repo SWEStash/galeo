@@ -13,7 +13,8 @@ function setup() {
   } as unknown as TabStore;
   const chooseWindow = vi.fn();
   const newGroup = vi.fn();
-  return { store, chooseWindow, newGroup, deps: { store, say: vi.fn(), chooseWindow, newGroup } };
+  const groupByFolder = vi.fn();
+  return { store, chooseWindow, newGroup, groupByFolder, deps: { store, say: vi.fn(), chooseWindow, newGroup, groupByFolder } };
 }
 
 describe('runTabMenuChoice', () => {
@@ -41,6 +42,13 @@ describe('runTabMenuChoice', () => {
     const { newGroup, deps } = setup();
     runTabMenuChoice('group-new', 'a', deps);
     expect(newGroup).toHaveBeenCalledWith('a');
+  });
+
+  it('groups the tabs by folder', () => {
+    const { groupByFolder, store, deps } = setup();
+    runTabMenuChoice('group-by-folder', 'a', deps);
+    expect(groupByFolder).toHaveBeenCalledOnce();
+    expect(store.activate).not.toHaveBeenCalled();
   });
 
   it('does nothing for a dismissed menu or a tab that has gone', () => {

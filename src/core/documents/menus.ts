@@ -145,6 +145,7 @@ export class DocumentMenus {
       { id: 'reveal', label: 'Reveal in Files', enabled: file },
       { id: 'pin', label: this.deps.tabs.pinned(id, window) ? 'Unpin tab' : 'Pin tab', enabled: file },
       ...this.groupEntries(id, window),
+      { id: 'group-by-folder', label: 'Group tabs by folder', enabled: this.anyLoose(window) },
     ]);
     // The tab may have closed while the menu was open.
     const now = this.deps.tabs.get(id, window);
@@ -181,6 +182,7 @@ export class DocumentMenus {
       { id: 'rename', label: 'Rename…' },
       { id: 'colour', label: 'Colour', submenu: ACCENTS.map((accent) => ({ id: `colour:${accent.name}`, label: accent.name, checked: accent.name === found.color })) },
       { id: 'ungroup', label: 'Ungroup' },
+      { id: 'group-by-folder', label: 'Group tabs by folder', enabled: this.anyLoose(window) },
       { id: 'close-tabs', label: count === 1 ? 'Close 1 tab' : `Close ${count} tabs` },
     ]);
     if (choice?.startsWith('colour:')) {
@@ -207,6 +209,11 @@ export class DocumentMenus {
       ...(others.length > 0 ? [{ id: 'group-add', label: 'Add to group', submenu: others.map((group) => ({ id: `group-add:${group.id}`, label: group.name })) }] : []),
       ...(own ? [{ id: 'group-remove', label: `Remove from ${own.name}` }] : []),
     ];
+  }
+
+  /** Whether the window has a tab *Group tabs by folder* could group: a file tab neither pinned nor grouped. */
+  private anyLoose(window: number): boolean {
+    return this.deps.tabs.snapshot(window).tabs.some((tab) => !tab.group && !tab.pinned && tab.kind !== 'settings');
   }
 
   /** Adds or removes as chosen; false for any other choice. */

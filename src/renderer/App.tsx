@@ -245,7 +245,7 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
   const { tabsLeft, panelWidth, collapsed, setCollapsed, keepPanelWidth } = useTabsPosition(settings?.settings.tabsPosition, settings?.settings.tabPanelWidth, setMessage);
   useTabShortcuts(store, openQuickOpen, settings?.settings.measure ?? 72, setMessage);
   const groups = useTabGroups(store, setMessage);
-  const tabMenu = (id: string) => void showTabMenu(id, { store, say: setMessage, chooseWindow: () => openOverlay('moveTab'), newGroup: groups.newGroup });
+  const tabMenu = (id: string) => void showTabMenu(id, { store, say: setMessage, chooseWindow: () => openOverlay('moveTab'), newGroup: groups.newGroup, groupByFolder: groups.byFolder });
   useUnsavedGuards(store);
   useCommands({
     commandPalette: openPalette,

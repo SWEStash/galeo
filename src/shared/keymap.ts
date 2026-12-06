@@ -62,6 +62,7 @@ const BASE = {
   moveTabToWindow: [],
   togglePin: [],
   groupTab: ['CmdOrCtrl+Shift+G'],
+  groupByFolder: [],
   copyRichText: [],
   exportPdf: [],
   profileMenu: ['CmdOrCtrl+Shift+M'],

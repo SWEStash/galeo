@@ -191,7 +191,7 @@ describe('DocumentMenus.tab (UX F4)', () => {
   it('lists the tab commands, Reopen only when something closed and the moves only with another tab', async () => {
     const { menus, shown, id } = setup(null);
     expect(await menus.tab(id, 1, { canReopen: false })).toBeNull();
-    expect(entries(shown)).toEqual(['Close tab', 'Close others (off)', 'Reopen closed tab (off)', 'Move to new window (off)', 'Move to window… (off)', 'Copy path', 'Reveal in Files', 'Pin tab', 'Add to new group']);
+    expect(entries(shown)).toEqual(['Close tab', 'Close others (off)', 'Reopen closed tab (off)', 'Move to new window (off)', 'Move to window… (off)', 'Copy path', 'Reveal in Files', 'Pin tab', 'Add to new group', 'Group tabs by folder']);
   });
 
   it('offers Close others only while another unpinned tab is open', async () => {
@@ -206,17 +206,17 @@ describe('DocumentMenus.tab (UX F4)', () => {
     expect(await menu(true)).toMatchObject({ enabled: false });
   });
 
-  it('offers Unpin on a pinned tab, and nothing but the closes and Reopen on the Settings tab', async () => {
+  it('offers Unpin on a pinned tab, and on the Settings tab nothing but the closes, Reopen and the whole window\'s Group tabs by folder', async () => {
     const pinned = setup(null);
     pinned.tabs.open('/d/other.md', 1);
     pinned.tabs.setPinned(pinned.id, 1, true);
     await pinned.menus.tab(pinned.id, 1, { canReopen: true });
-    expect(entries(pinned.shown)).toEqual(['Close tab', 'Close others', 'Reopen closed tab', 'Move to new window', 'Move to window…', 'Copy path', 'Reveal in Files', 'Unpin tab']);
+    expect(entries(pinned.shown)).toEqual(['Close tab', 'Close others', 'Reopen closed tab', 'Move to new window', 'Move to window…', 'Copy path', 'Reveal in Files', 'Unpin tab', 'Group tabs by folder']);
 
     const settings = setup(null);
     const tab = settings.tabs.openSettings(1);
     await settings.menus.tab(tab.id, 1, { canReopen: false });
-    expect(entries(settings.shown)).toEqual(['Close tab', 'Close others', 'Reopen closed tab (off)', 'Move to new window (off)', 'Move to window… (off)', 'Copy path (off)', 'Reveal in Files (off)', 'Pin tab (off)']);
+    expect(entries(settings.shown)).toEqual(['Close tab', 'Close others', 'Reopen closed tab (off)', 'Move to new window (off)', 'Move to window… (off)', 'Copy path (off)', 'Reveal in Files (off)', 'Pin tab (off)', 'Group tabs by folder']);
   });
 
   it('copies the path and reveals the file itself, and hands the other choices to the page', async () => {
@@ -284,7 +284,7 @@ describe('DocumentMenus tab groups (ADR-043)', () => {
     tabs.createGroup(1, [other], 'Specs');
     const own = tabs.createGroup(1, [id], 'Plans')!;
     await menus.tab(id, 1, { canReopen: false });
-    expect(shown[0]!.items.slice(-3)).toEqual([
+    expect(shown[0]!.items.slice(-4, -1)).toEqual([
       { id: 'group-new', label: 'Add to new group' },
       { id: 'group-add', label: 'Add to group', submenu: [{ id: `group-add:${tabs.snapshot(1).groups![1]!.id}`, label: 'Specs' }] },
       { id: 'group-remove', label: 'Remove from Plans' },
@@ -320,13 +320,15 @@ describe('DocumentMenus tab groups (ADR-043)', () => {
     };
     const { each, answer } = await menuOf('colour:Green');
     expect(answer).toBeNull();
-    expect(each.shown[0]!.items.map((item) => item.label)).toEqual(['Collapse', 'Rename…', 'Colour', 'Ungroup', 'Close 1 tab']);
+    expect(each.shown[0]!.items.map((item) => item.label)).toEqual(['Collapse', 'Rename…', 'Colour', 'Ungroup', 'Group tabs by folder', 'Close 1 tab']);
+    // Every tab is grouped: nothing is left to group by folder.
+    expect(each.shown[0]!.items[4]!.enabled).toBe(false);
     expect(each.shown[0]!.items[2]!.submenu!.find((item) => item.checked)).toMatchObject({ label: 'Blue' });
     expect(each.tabs.snapshot(1).groups![0]!.color).toBe('Green');
     const ungrouped = await menuOf('ungroup');
     expect(ungrouped.answer).toBeNull();
     expect(ungrouped.each.tabs.snapshot(1).groups).toBeUndefined();
-    for (const choice of ['collapse', 'rename', 'close-tabs'] as const) expect((await menuOf(choice)).answer).toBe(choice);
+    for (const choice of ['collapse', 'rename', 'close-tabs', 'group-by-folder'] as const) expect((await menuOf(choice)).answer).toBe(choice);
     const collapsed = setup('expand');
     const group = collapsed.tabs.createGroup(1, [collapsed.id], 'Plans')!;
     collapsed.tabs.setGroupCollapsed(1, group, true);

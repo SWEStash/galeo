@@ -63,6 +63,7 @@ describe('buildApi', () => {
       'groupLabelMenu',
       'groupRename',
       'groupCollapse',
+      'groupByFolder',
       'viewState',
       'close',
       'reopenClosed',

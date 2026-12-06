@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { appDirs, launchApp, removeTempHome, tempHome } from '../helpers/launch';
@@ -175,6 +175,34 @@ test('in the side panel a group is a header row: ←/→ collapse and expand it;
     await window.keyboard.press('ArrowRight');
     await expect(header).toHaveAttribute('aria-expanded', 'true');
     await expect(window.getByRole('tab')).toHaveCount(4);
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});
+
+test('groups tabs by folder once, by repository and first folder, and the groups are ordinary groups', async () => {
+  const home = tempHome();
+  const repo = path.join(home, 'acme');
+  for (const folder of ['.git', 'docs', 'src']) mkdirSync(path.join(repo, folder), { recursive: true });
+  const files = { top: path.join(repo, 'README.md'), docs: path.join(repo, 'docs', 'guide.md'), src: path.join(repo, 'src', 'notes.md'), loose: path.join(home, 'loose.md') };
+  for (const file of Object.values(files)) writeFileSync(file, '# Hello\n');
+  const { window, close } = await launchApp(['--', files.docs, files.loose, files.top, files.src], { home });
+  try {
+    await expect(window.getByRole('tab')).toHaveCount(4);
+    await run(window, 'Group tabs by folder');
+    await expect(status(window)).toHaveText('Grouped 3 tabs by folder');
+    await expect.poll(() => order(window)).toEqual(['guide.md:acme / docs', 'loose.md', 'README.md:acme', 'notes.md:acme / src']);
+
+    await label(window, 'acme / docs').focus();
+    await window.keyboard.press('F2');
+    const field = window.getByTestId('group-name').getByRole('textbox');
+    await field.fill('Guide');
+    await window.keyboard.press('Enter');
+    await expect(label(window, 'Guide')).toBeVisible();
+
+    await run(window, 'Group tabs by folder');
+    await expect(status(window)).toHaveText('No loose tab is in a git repository');
   } finally {
     await close();
     removeTempHome(home);
