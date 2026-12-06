@@ -33,11 +33,12 @@ const view: TabsView = {
   updated: new Set(),
   crashed: new Set(),
   dragging: false,
+  groups: [],
 };
 
 const store = { close: vi.fn(), move: vi.fn(), adopt: vi.fn(), draggedHere: vi.fn(), dragStarted: vi.fn(), dragEnded: vi.fn() } as unknown as TabStore;
 
-async function bar(left: boolean) {
+async function bar(left: boolean, shown: TabsView = view, groupActions = {}) {
   const actions = { onQuickOpen: vi.fn(), onOpenFile: vi.fn(), onOverview: vi.fn(), onSearchTabs: vi.fn(), onCommands: vi.fn() };
   const panel = left ? { width: 220, collapsed: false, onCollapsed: vi.fn(), onWidth: vi.fn() } : null;
   const container = document.createElement('div');
@@ -47,7 +48,7 @@ async function bar(left: boolean) {
     root!.render(
       <CommandsProvider platform="linux">
         <Tabs orientation={left ? 'vertical' : 'horizontal'} selectedKey="b">
-          <TabBar view={view} store={store} start={<span data-testid="chip" />} panel={panel} {...actions} />
+          <TabBar view={shown} store={store} start={<span data-testid="chip" />} panel={panel} groupActions={groupActions} {...actions} />
         </Tabs>
       </CommandsProvider>,
     ),
@@ -60,6 +61,47 @@ const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="
 const order = () => [...byId(document.querySelector('[data-testid="title-bar"]') ? 'title-bar' : 'tab-bar').children].map((child) => (child as HTMLElement).dataset['testid'] ?? child.className);
 
 describe('TabBar', () => {
+  describe('tab groups (ADR-043)', () => {
+    const grouped = (collapsed: boolean): TabsView => ({
+      ...view,
+      active: 'a',
+      tabs: [TABS[0]!, { ...TABS[1]!, group: 'g' }, { id: 'c', path: '/home/me/docs/spec.md', format: 'markdown', folder: '~/docs', group: 'g' }],
+      groups: [{ id: 'g', name: 'API docs', color: 'Teal', ...(collapsed ? { collapsed: true as const } : {}) }],
+    });
+    const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
+
+    it.each([false, true])("puts a label before a group's tabs, a stop among them that says its tab count (side panel: %s)", async (left) => {
+      await bar(left, grouped(false));
+      const label = tabs()[1]!;
+      expect(label.textContent).toBe(left ? 'API docs, tab group, 2 tabs2' : 'API docs, tab group, 2 tabs');
+      expect(label.getAttribute('aria-expanded')).toBe('true');
+      expect(label.getAttribute('aria-selected')).toBe('false');
+      expect(tabs()[2]!.textContent).toContain(', group API docs, 1 of 2');
+      expect(tabs()[3]!.dataset['group']).toBe('g');
+      expect(tabs()[3]!.style.getPropertyValue('--group-color')).toBe('#0e9384');
+    });
+
+    it("hides a collapsed group's tabs, its label saying so", async () => {
+      await bar(false, grouped(true));
+      expect(tabs().map((tab) => tab.dataset['tabId'] ?? tab.dataset['groupId'])).toEqual(['a', 'g']);
+      expect(tabs()[1]!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('renames on F2, and collapses and expands with ←/→ on a side panel header', async () => {
+      const actions = { onRenameGroup: vi.fn(), onCollapseGroup: vi.fn(), onGroupMenu: vi.fn() };
+      await bar(true, grouped(false), actions);
+      const label = tabs()[1]!;
+      const key = (key: string) => act(async () => void label.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+      await key('F2');
+      await key('ArrowLeft');
+      await key('ArrowRight');
+      await act(async () => void label.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })));
+      expect(actions.onRenameGroup).toHaveBeenCalledWith('g');
+      expect(actions.onCollapseGroup.mock.calls).toEqual([['g', true], ['g', false]]);
+      expect(actions.onGroupMenu).toHaveBeenCalledWith('g');
+    });
+  });
+
   it.each([
     ['tab-overview-button', 'Tab overview (Ctrl+Shift+E)', 'onOverview'],
     ['tab-search-button', 'Search tabs (Ctrl+Shift+A)', 'onSearchTabs'],

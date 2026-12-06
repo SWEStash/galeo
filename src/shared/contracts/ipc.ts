@@ -41,8 +41,11 @@ export interface ProfileView {
 
 /** Another window a tab can move to (ADR-019): its profile, and the file its shown tab has (null: none). */
 /** What a tab's right-click menu hands back to the page: the command it runs on that tab. */
-export const TAB_MENU_CHOICES = ['close', 'close-others', 'reopen', 'move-new', 'move-to', 'pin'] as const;
+export const TAB_MENU_CHOICES = ['close', 'close-others', 'reopen', 'move-new', 'move-to', 'pin', 'group-new'] as const;
 export type TabMenuChoice = (typeof TAB_MENU_CHOICES)[number];
+/** What a tab group's menu hands back to the page (ADR-043); main recolours and ungroups itself. */
+export const GROUP_MENU_CHOICES = ['collapse', 'expand', 'rename', 'close-tabs'] as const;
+export type GroupMenuChoice = (typeof GROUP_MENU_CHOICES)[number];
 
 /** What the document's right-click menu hands back to the page: the command it runs on the shown document. */
 export const DOCUMENT_MENU_CHOICES = ['back', 'forward', 'find', 'reload', 'save', 'expand-all', 'collapse-all', 'copy-json-path', 'copy-rich', 'export-pdf', 'add-note'] as const;
@@ -160,6 +163,11 @@ export const CHANNELS = [
   'tabs.pin',
   'tabs.notesPanel',
   'tabs.menu',
+  'tabs.groupMenu',
+  'tabs.groupCreate',
+  'tabs.groupLabelMenu',
+  'tabs.groupRename',
+  'tabs.groupCollapse',
   'tabs.viewState',
   'tabs.close',
   'tabs.reopenClosed',
@@ -324,6 +332,15 @@ export interface Requests {
   'tabs.notesPanel': [open: boolean];
   /** Shows the tab's right-click menu; main copies or reveals itself, the rest comes back here. */
   'tabs.menu': [id: string];
+  /** Shows the tab's group entries alone (Ctrl+Shift+G): main adds and removes itself; a new group comes back (ADR-043). */
+  'tabs.groupMenu': [id: string];
+  /** Makes a group of these tabs, named as the reader typed (ADR-043). */
+  'tabs.groupCreate': [ids: string[], name: string];
+  /** Shows a group's menu: main recolours and ungroups itself, the rest comes back here. */
+  'tabs.groupLabelMenu': [group: string];
+  'tabs.groupRename': [group: string, name: string];
+  /** Collapses or expands the group; the page first moves off its shown tab. */
+  'tabs.groupCollapse': [group: string, collapsed: boolean];
   'tabs.viewState': [id: string, state: TabViewState];
   'tabs.close': [id: string];
   /** Brings back the window's most recently closed tab. */
@@ -456,6 +473,12 @@ export interface Responses {
   'tabs.pin': void;
   'tabs.notesPanel': void;
   'tabs.menu': TabMenuChoice | null;
+  'tabs.groupMenu': 'group-new' | null;
+  /** The new group's id, or null when main refused (a pinned tab, an empty or overlong name). */
+  'tabs.groupCreate': string | null;
+  'tabs.groupLabelMenu': GroupMenuChoice | null;
+  'tabs.groupRename': void;
+  'tabs.groupCollapse': void;
   'tabs.viewState': void;
   'tabs.close': void;
   /** The reopened tab's id, or null when none was closed. */

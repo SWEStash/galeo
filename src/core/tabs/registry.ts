@@ -1,5 +1,6 @@
 import type { DocumentRecord } from '../../shared/documents';
-import type { Place, ReaderWidth, ScrollAnchor, TabSnapshot, TabView, TabViewState } from '../../shared/tabs';
+import { ACCENTS } from '../../shared/accents';
+import { GROUP_NAME_MAX, type Place, type ReaderWidth, type ScrollAnchor, type TabGroup, type TabSnapshot, type TabView, type TabViewState } from '../../shared/tabs';
 import type { WhatwgEncoding } from '../text/decode';
 import { clamp } from '../../shared/math';
 
@@ -42,6 +43,8 @@ interface Stored {
   crashed?: true;
   /** Pinned: kept in the block at the start of its window's order, never hibernated on its own. */
   pinned?: true;
+  /** Its tab group's id (ADR-043): never with `pinned` or `settings`. */
+  group?: string;
 }
 
 /** A tab as a session keeps it: its history, where in it, its zoom (absent at 100 %), reader width and pin. */
@@ -52,6 +55,15 @@ interface TabState {
   /** Its own reader width; absent while it follows the setting. */
   width?: ReaderWidth;
   pinned?: true;
+  /** Its group, as an index into the window's `groups` (ADR-043). */
+  group?: number;
+}
+
+/** A tab group as a session keeps it (ADR-043): ids aren't kept, as tab ids aren't. */
+interface GroupState {
+  name: string;
+  color: string;
+  collapsed?: true;
 }
 
 /** A window's tabs as a session keeps them, and which was shown. */
@@ -60,6 +72,8 @@ export interface WindowState {
   active: number | null;
   /** The notes panel is open (ADR-041). */
   notesPanel?: true;
+  /** Its tab groups (ADR-043), in the order their tabs come. */
+  groups?: GroupState[];
 }
 
 interface Closed {
@@ -72,6 +86,8 @@ interface Closed {
   /** Its own reader width; absent while it follows the setting. */
   width?: ReaderWidth;
   pinned?: true;
+  /** The group it was in: reopened beside it, it goes back in (ADR-043). */
+  group?: string;
   /** When it closed, on the registry's own clock (`stamp`). */
   at: number;
 }
@@ -86,7 +102,8 @@ export const HISTORY_DEPTH = 50;
  * window they belong to. Reads go through a tab, so a window can only read what was opened for it.
  * Each tab keeps its own back/forward history. Every change bumps the window's revision, so the
  * window's mirror can tell a newer snapshot from a stale one. Pinned tabs form a block at the start
- * of the order: a tab enters, moves and leaves within its own block.
+ * of the order: a tab enters, moves and leaves within its own block. Tab groups (ADR-043) keep their tabs
+ * next to each other, after the pinned block; a group with no tabs is gone.
  */
 export class TabRegistry {
   private readonly records = new Map<string, Stored>();
@@ -96,6 +113,8 @@ export class TabRegistry {
   private readonly revisions = new Map<number, number>();
   /** Windows whose notes panel is open (ADR-041): kept with their tabs. */
   private readonly notesPanels = new Set<number>();
+  /** Each window's tab groups by id (ADR-043). */
+  private readonly groups = new Map<number, Map<string, Omit<TabGroup, 'id'>>>();
   private clock = 0;
 
   /** `onChange` hears the window whose tabs changed, once per change, so main can push a snapshot. */
@@ -104,9 +123,15 @@ export class TabRegistry {
     private readonly onChange: (window: number) => void = () => {},
   ) {}
 
-  /** Opens `path` (at `anchor`) after the tab `after` (null: first), else the active one, else at the end. */
-  open(path: string, window: number, anchor: string | null = null, after?: string | null): DocumentRecord {
+  /**
+   * Opens `path` (at `anchor`) after the tab `after` (null: first), else the active one, else at the end.
+   * With `from`, a link in that tab opened it: it goes right after it, in its group (ADR-043). Any other
+   * tab is loose, and never lands inside a group.
+   */
+  open(path: string, window: number, anchor: string | null = null, after?: string | null, from?: string): DocumentRecord {
     const order = this.orderOf(window);
+    const source = from === undefined ? undefined : this.owned(from, window);
+    if (source?.group) return this.insert(window, [{ path, anchor }], 0, order.indexOf(source.id) + 1, false, false, source.group);
     if (after === null) return this.insert(window, [{ path, anchor }], 0, 0);
     const next = (after !== undefined && order.includes(after) ? after : undefined) ?? this.active.get(window);
     const position = next === undefined ? order.length : order.indexOf(next) + 1;
@@ -149,9 +174,17 @@ export class TabRegistry {
         ...(compare ? { compare } : {}),
         ...(record.crashed ? { crashed: true as const } : {}),
         ...(record.pinned ? { pinned: true as const } : {}),
+        ...(record.group ? { group: record.group } : {}),
       };
     });
-    return { revision: this.revisions.get(window) ?? 0, active: this.active.get(window) ?? null, tabs, ...(this.notesPanels.has(window) ? { notesPanel: true as const } : {}) };
+    const groups = this.groupList(window);
+    return {
+      revision: this.revisions.get(window) ?? 0,
+      active: this.active.get(window) ?? null,
+      tabs,
+      ...(this.notesPanels.has(window) ? { notesPanel: true as const } : {}),
+      ...(groups.length > 0 ? { groups } : {}),
+    };
   }
 
   /** The window's tabs for the session file: history, positions, encodings, zoom, reader width (ADR-005). */
@@ -159,13 +192,23 @@ export class TabRegistry {
     const order = (this.order.get(window) ?? []).filter((id) => !this.records.get(id)!.settings);
     const active = this.active.get(window);
     const shown = active === undefined ? -1 : order.indexOf(active);
+    const groups = this.groupList(window);
+    const groupIndex = new Map(groups.map((group, index) => [group.id, index]));
     return {
       active: shown < 0 ? null : shown,
       tabs: order.map((id) => {
-        const { entries, index, zoom, width, pinned } = this.records.get(id)!;
-        return { entries: entries.map((entry) => ({ ...entry })), index, ...(zoom ? { zoom } : {}), ...(width ? { width } : {}), ...(pinned ? { pinned } : {}) };
+        const { entries, index, zoom, width, pinned, group } = this.records.get(id)!;
+        return {
+          entries: entries.map((entry) => ({ ...entry })),
+          index,
+          ...(zoom ? { zoom } : {}),
+          ...(width ? { width } : {}),
+          ...(pinned ? { pinned } : {}),
+          ...(group ? { group: groupIndex.get(group)! } : {}),
+        };
       }),
       ...(this.notesPanels.has(window) ? { notesPanel: true as const } : {}),
+      ...(groups.length > 0 ? { groups: groups.map(({ id: _id, ...group }) => group) } : {}),
     };
   }
 
@@ -184,11 +227,17 @@ export class TabRegistry {
 
   /** Opens a session's tabs in a window, after any it has, under new ids; the saved active one is active. */
   restoreWindow(window: number, state: WindowState): DocumentRecord[] {
+    // Its groups under new ids; a group no tab names is dropped below, and a group's tabs are put together.
+    const ids = (state.groups ?? []).map((group) => this.addGroup(window, group.name, group.color, group.collapsed === true));
     const restored = state.tabs.map((tab) => {
       const record = this.insert(window, tab.entries.map((entry) => ({ ...entry })), tab.index, this.orderOf(window).length, false, tab.pinned);
       this.keepLook(record.id, tab);
+      const group = tab.group === undefined || tab.pinned ? undefined : ids[tab.group];
+      if (group !== undefined) this.records.get(record.id)!.group = group;
       return record;
     });
+    this.gather(window);
+    this.prune(window);
     const active = state.active === null ? undefined : restored[state.active];
     if (active) this.activate(active.id, window);
     if (state.notesPanel) this.notesPanels.add(window);
@@ -232,9 +281,13 @@ export class TabRegistry {
     if (Boolean(record.pinned) === pinned) return true;
     const order = this.orderOf(window);
     order.splice(order.indexOf(id), 1);
-    if (pinned) record.pinned = true;
-    else delete record.pinned;
-    order.splice(this.pinnedCount(window), 0, id);
+    if (pinned) {
+      record.pinned = true;
+      // A pinned tab is never in a group (ADR-043).
+      delete record.group;
+      this.prune(window);
+    } else delete record.pinned;
+    order.splice(this.fit(window, this.pinnedCount(window), pinned), 0, id);
     this.changed(window);
     return true;
   }
@@ -245,7 +298,11 @@ export class TabRegistry {
 
   /** The window says it shows `id` now (it activates tabs itself, then reports it). */
   activate(id: string, window: number): boolean {
-    if (!this.owned(id, window)) return false;
+    const record = this.owned(id, window);
+    if (!record) return false;
+    // The shown tab never hides: its group expands (ADR-043).
+    const group = record.group === undefined ? undefined : this.groups.get(window)?.get(record.group);
+    if (group) delete group.collapsed;
     this.active.set(window, id);
     this.changed(window);
     return true;
@@ -272,9 +329,11 @@ export class TabRegistry {
       ...(record.zoom ? { zoom: record.zoom } : {}),
       ...(record.width ? { width: record.width } : {}),
       ...(record.pinned ? { pinned: true as const } : {}),
+      ...(record.group ? { group: record.group } : {}),
       at: this.stamp(),
     });
     this.closed.set(window, closed.slice(-CLOSED_DEPTH));
+    this.prune(window);
     this.changed(window);
     return true;
   }
@@ -318,18 +377,28 @@ export class TabRegistry {
   }
 
   private bringBack(window: number, tab: Closed): DocumentRecord {
-    const record = this.insert(window, tab.entries, tab.index, tab.position, false, tab.pinned);
+    // Back in its group if the group is still there and its place is beside it; else loose (ADR-043).
+    const group = tab.group !== undefined && this.groups.get(window)?.has(tab.group) && this.besideGroup(window, tab.position, tab.group) ? tab.group : undefined;
+    const record = this.insert(window, tab.entries, tab.index, tab.position, false, tab.pinned, group);
     this.keepLook(record.id, tab);
     return record;
   }
 
-  /** Moves the tab to `position` in its window's order, clamped to the ends of its block (pinned or not). */
-  move(id: string, window: number, position: number): boolean {
+  /**
+   * Moves the tab to `position` in its window's order, clamped to the ends of its block (pinned or not).
+   * It ends up in `group` (null: none), placed inside that group or outside every group (ADR-043); left
+   * out, it stays in its own.
+   */
+  move(id: string, window: number, position: number, group: string | null = this.records.get(id)?.group ?? null): boolean {
     const record = this.owned(id, window);
     if (!record) return false;
+    if (group !== null && (record.pinned || record.settings || !this.groups.get(window)?.has(group))) return false;
     const order = this.orderOf(window);
     order.splice(order.indexOf(id), 1);
-    order.splice(this.within(window, position, record.pinned === true), 0, id);
+    if (group === null) delete record.group;
+    else record.group = group;
+    order.splice(this.fit(window, position, record.pinned === true, record.group), 0, id);
+    this.prune(window);
     this.changed(window);
     return true;
   }
@@ -345,8 +414,11 @@ export class TabRegistry {
     source.splice(source.indexOf(id), 1);
     if (this.active.get(from) === id) this.active.delete(from);
     record.window = to;
+    // A single tab moved to another window leaves its group (ADR-043).
+    delete record.group;
+    this.prune(from);
     const target = this.orderOf(to);
-    target.splice(this.within(to, position, record.pinned === true), 0, id);
+    target.splice(this.fit(to, position, record.pinned === true), 0, id);
     this.active.set(to, id);
     this.changed(from);
     this.changed(to);
@@ -467,8 +539,93 @@ export class TabRegistry {
     this.changed(window);
   }
 
+  /**
+   * Makes a group of the tabs `ids` (ADR-043), named `name` and coloured by the next accent in turn: it
+   * sits where the first of them is, and the others follow it in order. Null when a name or tab is refused
+   * (a pinned tab, the settings tab, one not in the window).
+   */
+  createGroup(window: number, ids: readonly string[], name: string): string | null {
+    const named = groupName(name);
+    const records = ids.map((id) => this.owned(id, window));
+    if (named === null || records.length === 0 || records.some((record) => !record || record.pinned || record.settings)) return null;
+    const order = this.orderOf(window);
+    const sorted = [...new Set(ids)].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const group = this.addGroup(window, named, ACCENTS[(this.groups.get(window)?.size ?? 0) % ACCENTS.length]!.name, false);
+    // The first stays where it is, unless that is inside another group: then just after that group.
+    const first = sorted[0]!;
+    const at = order.indexOf(first);
+    order.splice(at, 1);
+    delete this.records.get(first)!.group;
+    order.splice(this.fit(window, at, false), 0, first);
+    this.records.get(first)!.group = group;
+    for (const id of sorted.slice(1)) {
+      order.splice(order.indexOf(id), 1);
+      this.records.get(id)!.group = group;
+      order.splice(this.runOf(window, group)!.end, 0, id);
+    }
+    this.prune(window);
+    this.changed(window);
+    return group;
+  }
+
+  /** Puts the tab at the end of `group`. */
+  addToGroup(id: string, window: number, group: string): boolean {
+    const run = this.runOf(window, group);
+    return run !== null && this.move(id, window, run.end, group);
+  }
+
+  /** Takes the tab out of its group, to just after it. */
+  removeFromGroup(id: string, window: number): boolean {
+    const group = this.owned(id, window)?.group;
+    if (group === undefined) return false;
+    // Its group's end once it is out of the order.
+    return this.move(id, window, this.runOf(window, group)!.end - 1, null);
+  }
+
+  renameGroup(window: number, group: string, name: string): boolean {
+    const stored = this.groups.get(window)?.get(group);
+    const named = groupName(name);
+    if (!stored || named === null) return false;
+    stored.name = named;
+    this.changed(window);
+    return true;
+  }
+
+  /** Colours the group with an accent, by its name; any other colour is refused. */
+  recolorGroup(window: number, group: string, color: string): boolean {
+    const stored = this.groups.get(window)?.get(group);
+    if (!stored || !ACCENTS.some((accent) => accent.name === color)) return false;
+    stored.color = color;
+    this.changed(window);
+    return true;
+  }
+
+  /** Collapses or expands the group: its tabs hide from the bar and the list, and stay open (ADR-043). */
+  setGroupCollapsed(window: number, group: string, collapsed: boolean): boolean {
+    const stored = this.groups.get(window)?.get(group);
+    if (!stored) return false;
+    if (collapsed) stored.collapsed = true;
+    else delete stored.collapsed;
+    this.changed(window);
+    return true;
+  }
+
+  /** Ends the group: its tabs stay where they are, loose. */
+  ungroup(window: number, group: string): boolean {
+    const groups = this.groups.get(window);
+    if (!groups?.has(group)) return false;
+    for (const id of this.orderOf(window)) {
+      const record = this.records.get(id)!;
+      if (record.group === group) delete record.group;
+    }
+    groups.delete(group);
+    this.changed(window);
+    return true;
+  }
+
   closeWindow(window: number): void {
     this.notesPanels.delete(window);
+    this.groups.delete(window);
     for (const id of this.order.get(window) ?? []) this.records.delete(id);
     this.order.delete(window);
     this.active.delete(window);
@@ -476,11 +633,19 @@ export class TabRegistry {
     this.changed(window);
   }
 
-  private insert(window: number, entries: HistoryEntry[], index: number, position: number, settings = false, pinned = false): DocumentRecord {
+  private insert(window: number, entries: HistoryEntry[], index: number, position: number, settings = false, pinned = false, group?: string): DocumentRecord {
     let id = this.randomId();
     while (this.records.has(id)) id = this.randomId();
-    const placed = this.within(window, position, pinned);
-    const record: Stored = { id, window, entries, index, ...(settings ? { settings: true as const } : {}), ...(pinned ? { pinned: true as const } : {}) };
+    const placed = this.fit(window, position, pinned, group);
+    const record: Stored = {
+      id,
+      window,
+      entries,
+      index,
+      ...(settings ? { settings: true as const } : {}),
+      ...(pinned ? { pinned: true as const } : {}),
+      ...(group ? { group } : {}),
+    };
     this.records.set(id, record);
     this.orderOf(window).splice(placed, 0, id);
     this.changed(window);
@@ -519,10 +684,90 @@ export class TabRegistry {
     return this.orderOf(window).filter((id) => this.records.get(id)!.pinned).length;
   }
 
-  /** `position` clamped to the block a pinned (or unpinned) tab belongs in, in the order as it is now. */
-  private within(window: number, position: number, pinned: boolean): number {
+  /**
+   * Where a tab not in the order goes, for `position`: clamped to its block (pinned or not), then inside
+   * `group`'s tabs, or, without one, never between two tabs of a group: just after it (ADR-043).
+   */
+  private fit(window: number, position: number, pinned: boolean, group?: string): number {
     const block = this.pinnedCount(window);
-    return pinned ? clamp(position, 0, block) : clamp(position, block, this.orderOf(window).length);
+    if (pinned) return clamp(position, 0, block);
+    const placed = clamp(position, block, this.orderOf(window).length);
+    if (group !== undefined) {
+      const run = this.runOf(window, group);
+      return run ? clamp(placed, run.start, run.end) : placed;
+    }
+    for (const run of this.runs(window)) if (run.start < placed && placed < run.end) return run.end;
+    return placed;
+  }
+
+  /** Whether a tab at `position` would sit inside or at either end of `group`'s tabs. */
+  private besideGroup(window: number, position: number, group: string): boolean {
+    const run = this.runOf(window, group);
+    return run !== null && position >= run.start && position <= run.end;
+  }
+
+  /** Where `group`'s tabs are in the window's order (`end` is just after the last), or null without any. */
+  private runOf(window: number, group: string): { start: number; end: number } | null {
+    const order = this.orderOf(window);
+    const start = order.findIndex((id) => this.records.get(id)!.group === group);
+    if (start < 0) return null;
+    let end = start;
+    while (end < order.length && this.records.get(order[end]!)!.group === group) end += 1;
+    return { start, end };
+  }
+
+  /** Every group's run of tabs, in order. */
+  private runs(window: number): { group: string; start: number; end: number }[] {
+    const order = this.orderOf(window);
+    const found: { group: string; start: number; end: number }[] = [];
+    order.forEach((id, index) => {
+      const group = this.records.get(id)!.group;
+      if (group === undefined) return;
+      const last = found.at(-1);
+      if (last?.group === group && last.end === index) last.end = index + 1;
+      else found.push({ group, start: index, end: index + 1 });
+    });
+    return found;
+  }
+
+  /** The window's groups, in the order their tabs come. */
+  private groupList(window: number): TabGroup[] {
+    const groups = this.groups.get(window);
+    if (!groups) return [];
+    return this.runs(window).map(({ group }) => ({ id: group, ...groups.get(group)! }));
+  }
+
+  /** Puts each group's tabs together, after its first tab, keeping their order (a session edited by hand). */
+  private gather(window: number): void {
+    const order = this.orderOf(window);
+    const placed = new Set<string>();
+    const next: string[] = [];
+    for (const id of order) {
+      const group = this.records.get(id)!.group;
+      if (group === undefined) next.push(id);
+      else if (!placed.has(group)) {
+        placed.add(group);
+        next.push(...order.filter((each) => this.records.get(each)!.group === group));
+      }
+    }
+    order.splice(0, order.length, ...next);
+  }
+
+  /** Drops the window's groups no tab is in any more. */
+  private prune(window: number): void {
+    const groups = this.groups.get(window);
+    if (!groups) return;
+    const used = new Set(this.orderOf(window).map((id) => this.records.get(id)!.group));
+    for (const id of groups.keys()) if (!used.has(id)) groups.delete(id);
+  }
+
+  private addGroup(window: number, name: string, color: string, collapsed: boolean): string {
+    let id = this.randomId();
+    while (this.records.has(id) || [...this.groups.values()].some((groups) => groups.has(id))) id = this.randomId();
+    let groups = this.groups.get(window);
+    if (!groups) this.groups.set(window, (groups = new Map()));
+    groups.set(id, { name, color: accentName(color), ...(collapsed ? { collapsed: true as const } : {}) });
+    return id;
   }
 
   private orderOf(window: number): string[] {
@@ -544,4 +789,15 @@ export class TabRegistry {
 
 function recordOf(record: Stored): DocumentRecord {
   return { id: record.id, path: record.entries[record.index]!.path, ...(record.settings ? { kind: 'settings' as const } : {}) };
+}
+
+/** A group's name, trimmed, or null when empty or too long (ADR-043). */
+function groupName(name: string): string | null {
+  const trimmed = name.trim();
+  return trimmed.length === 0 || trimmed.length > GROUP_NAME_MAX ? null : trimmed;
+}
+
+/** A known accent's name; anything else (a hand-edited session) is the first. */
+function accentName(color: string): string {
+  return ACCENTS.some((accent) => accent.name === color) ? color : ACCENTS[0]!.name;
 }

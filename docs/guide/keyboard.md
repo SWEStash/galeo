@@ -45,6 +45,8 @@ there. On macOS, Ctrl is Cmd, except Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+G, and Cm
 | Go to tab 1 to 8 / the last tab | Ctrl+1 to Ctrl+8 / Ctrl+9 |
 | Move tab left / right | Ctrl+Shift+PgUp / Ctrl+Shift+PgDn |
 | Tab menu | Shift+F10 |
+| Group tab… (add the shown tab to a group) | Ctrl+Shift+G |
+| Rename a focused group label | F2 |
 | Close tab / window | Ctrl+W / Ctrl+Shift+W |
 | Reopen closed tab | Ctrl+Shift+T |
 | New window | Ctrl+N |

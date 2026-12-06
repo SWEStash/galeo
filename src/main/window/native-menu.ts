@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, webContents } from 'electron';
+import { BrowserWindow, Menu, webContents, type MenuItemConstructorOptions } from 'electron';
 import type { MenuItem } from '../../core/ports';
 
 /**
@@ -10,7 +10,7 @@ export function showNativeMenu(windowId: number, items: readonly MenuItem[], isP
   const answer = !isPackaged ? process.env['GALEO_TEST_MENU_CHOICE'] : undefined;
   if (answer !== undefined) {
     ((globalThis as { __galeoMenus?: (readonly MenuItem[])[] }).__galeoMenus ??= []).push(items);
-    return Promise.resolve(items.some((item) => item.id === answer) ? answer : null);
+    return Promise.resolve(flatten(items).some((item) => item.id === answer) ? answer : null);
   }
   const contents = webContents.fromId(windowId);
   const window = contents && BrowserWindow.fromWebContents(contents);
@@ -18,9 +18,18 @@ export function showNativeMenu(windowId: number, items: readonly MenuItem[], isP
   return new Promise((resolve) => {
     // A choice resolves at once; the close callback may come before or after it, so it answers
     // null only on the next turn, when a click would already have resolved.
-    const menu = Menu.buildFromTemplate(
-      items.map((item) => ({ label: item.label, enabled: item.enabled ?? true, click: () => resolve(item.id) })),
-    );
+    const template = (entries: readonly MenuItem[]): MenuItemConstructorOptions[] =>
+      entries.map((item) =>
+        item.submenu
+          ? { label: item.label, enabled: item.enabled ?? true, submenu: template(item.submenu) }
+          : { label: item.label, enabled: item.enabled ?? true, ...(item.checked !== undefined ? { type: 'checkbox' as const, checked: item.checked } : {}), click: () => resolve(item.id) },
+      );
+    const menu = Menu.buildFromTemplate(template(items));
     menu.popup({ window, callback: () => setImmediate(() => resolve(null)) });
   });
+}
+
+/** Every entry that can be chosen, submenus' included. */
+function flatten(items: readonly MenuItem[]): MenuItem[] {
+  return items.flatMap((item) => (item.submenu ? flatten(item.submenu) : [item]));
 }

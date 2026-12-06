@@ -22,6 +22,11 @@ type TabChannels =
   | 'tabs.pin'
   | 'tabs.notesPanel'
   | 'tabs.menu'
+  | 'tabs.groupMenu'
+  | 'tabs.groupCreate'
+  | 'tabs.groupLabelMenu'
+  | 'tabs.groupRename'
+  | 'tabs.groupCollapse'
   | 'tabs.viewState'
   | 'tabs.close'
   | 'tabs.reopenClosed'
@@ -59,7 +64,7 @@ interface TabHandlerDeps {
   /** Real input per window: starting a drag, listing the windows or a palette move spends one; a drag can spend a held press instead. */
   input: Pick<InputCredits, 'spend' | 'spendPress' | 'received'>;
   /** The tab's right-click menu, built and shown by main. */
-  menus: Pick<DocumentMenus, 'tab'>;
+  menus: Pick<DocumentMenus, 'tab' | 'groupMenu' | 'groupLabelMenu'>;
   /** Moves a tab to another window, at `position`: false when main refused. */
   move: (id: string, from: number, to: number, position: number) => boolean;
   /** Moves a tab to a new window of its profile. */
@@ -146,6 +151,24 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
       const choice = await deps.menus.tab(id, window, { canReopen: tabs.closedAt(window) !== null || closedWindows.at(window) !== null });
       if (choice) input.received(window);
       return choice;
+    },
+    // Group changes are the reader's own arrangement, as pins are: a refused one sends the snapshot again (ADR-043).
+    'tabs.groupMenu': async ([id], event) => {
+      const window = event.sender.id;
+      if (!tabs.get(id, window)) return null;
+      return deps.menus.groupMenu(id, window);
+    },
+    'tabs.groupCreate': ([ids, name], event) => {
+      const group = tabs.createGroup(event.sender.id, ids, name);
+      if (group === null) resync(event.sender.id);
+      return group;
+    },
+    'tabs.groupLabelMenu': ([group], event) => deps.menus.groupLabelMenu(group, event.sender.id),
+    'tabs.groupRename': ([group, name], event) => {
+      if (!tabs.renameGroup(event.sender.id, group, name)) resync(event.sender.id);
+    },
+    'tabs.groupCollapse': ([group, collapsed], event) => {
+      if (!tabs.setGroupCollapsed(event.sender.id, group, collapsed)) resync(event.sender.id);
     },
     'tabs.close': ([id], event) => {
       const window = event.sender.id;

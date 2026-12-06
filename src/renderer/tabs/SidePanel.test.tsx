@@ -35,6 +35,7 @@ function viewOf(change: Partial<TabsView> = {}): TabsView {
     updated: new Set(),
     crashed: new Set(),
     dragging: false,
+    groups: [],
     ...change,
   };
 }

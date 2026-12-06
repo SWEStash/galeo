@@ -140,6 +140,11 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       pin: vi.fn().mockResolvedValue(undefined),
       notesPanel: vi.fn().mockResolvedValue(undefined),
       menu: vi.fn().mockResolvedValue(null),
+      groupMenu: vi.fn().mockResolvedValue(null),
+      groupCreate: vi.fn().mockResolvedValue(null),
+      groupLabelMenu: vi.fn().mockResolvedValue(null),
+      groupRename: vi.fn().mockResolvedValue(undefined),
+      groupCollapse: vi.fn().mockResolvedValue(undefined),
       viewState: vi.fn().mockResolvedValue(undefined),
       openSettings: vi.fn().mockResolvedValue('settings-1'),
       onChanged: vi.fn((listener: (snapshot: TabSnapshot) => void) => {

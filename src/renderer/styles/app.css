@@ -2387,3 +2387,116 @@ button.quiet:hover:not(:disabled) {
   white-space: pre-wrap;
   font: var(--galeo-text-sm) var(--galeo-font-code);
 }
+
+/* Tab groups (ADR-043): a label before a group's tabs, and the group's colour along its tabs' bottom edge in
+   the bar, or as a line beside its rows and markers in the side panel. The accents stand out 3:1 as marks,
+   never as text: names keep the text colour, and the colour is never the only cue. */
+.tab-group-label {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--galeo-color-fg);
+  cursor: default;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+.tab-group-label[data-hovered] {
+  background: var(--galeo-chrome-hover);
+}
+.tab-group-label[data-focus-visible] {
+  outline: var(--galeo-focus-ring);
+  outline-offset: -1px;
+}
+.tab-group-name {
+  display: flex;
+  gap: var(--galeo-space-xs);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--galeo-text-xs);
+  font-weight: 600;
+}
+.tab-group-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-group-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--galeo-radius-full);
+  background: var(--group-color);
+}
+.tab-group-count {
+  color: var(--galeo-color-muted);
+  font-weight: 400;
+}
+.tab-group-label[data-layout='bar'] {
+  max-width: 160px;
+  margin-top: var(--galeo-space-sm);
+  padding: 0 var(--galeo-space-sm);
+  border-radius: var(--galeo-radius-md) var(--galeo-radius-md) 0 0;
+  box-shadow: inset 0 -3px 0 var(--group-color);
+}
+.tab[data-layout='bar'][data-group] {
+  box-shadow: inset 0 -3px 0 var(--group-color);
+}
+.tab[data-layout='bar'][data-group][data-selected] {
+  box-shadow:
+    inset 0 2px 0 var(--galeo-color-accent),
+    inset 0 -3px 0 var(--group-color),
+    0 0 0 1px var(--galeo-color-border);
+}
+
+.side-panel:not([data-collapsed]) .tab-group-label {
+  padding: var(--galeo-space-xs) var(--galeo-space-sm);
+  border-radius: var(--galeo-radius-md);
+}
+.side-panel:not([data-collapsed]) .tab-group-name {
+  flex: 1;
+}
+.side-panel:not([data-collapsed]) .tab-group-text {
+  flex: 1;
+}
+.tab-group-chevron {
+  flex: none;
+  transition: transform var(--galeo-motion-fast) var(--galeo-ease);
+}
+.tab-group-label[data-collapsed] .tab-group-chevron {
+  transform: rotate(-90deg);
+}
+.side-panel:not([data-collapsed]) .tab[data-group] {
+  margin-left: var(--galeo-space-md);
+}
+.side-panel .tab[data-group]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--galeo-space-sm));
+  width: 3px;
+  background: var(--group-color);
+}
+.side-panel[data-collapsed] .tab[data-group]::before {
+  left: 2px;
+}
+.side-panel[data-collapsed] .tab-group-label {
+  justify-content: center;
+  padding: var(--galeo-space-xs) 0;
+}
+.tab-group-marker {
+  width: 18px;
+  height: 6px;
+  border-radius: var(--galeo-radius-full);
+  background: var(--group-color);
+}
+
+/* A group's name, asked for in place. */
+.group-name-dialog {
+  padding: var(--galeo-space-sm);
+  outline: none;
+}
+.group-name-input {
+  width: 16rem;
+}

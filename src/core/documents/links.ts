@@ -58,7 +58,7 @@ export class DocumentLinks {
     if (this.deps.records.get(id, window)?.path === path) this.reads.set(id, { path, text, format });
   }
 
-  /** With `background`, a local link opens in a new tab after the active one; this tab stays put. */
+  /** With `background`, a local link opens in a new tab after the active one (after this one, in its group, if it has one); this tab stays put. */
   async follow(id: string, window: number, href: string, where: LinkTarget = 'current'): Promise<FollowResult> {
     const found = await this.references(id, window);
     if (found === 'unavailable') return refused('unavailable');
@@ -69,7 +69,8 @@ export class DocumentLinks {
 
     const target = classifyLink(href, { ...this.deps, documentPath: record.path });
     if (where === 'background' && (target.kind === 'anchor' || target.kind === 'file')) {
-      this.deps.records.open(target.kind === 'file' ? target.path : record.path, window, target.anchor);
+      // From a grouped tab, the new tab joins its group (ADR-043).
+      this.deps.records.open(target.kind === 'file' ? target.path : record.path, window, target.anchor, undefined, id);
       return { kind: 'opened' };
     }
     switch (target.kind) {

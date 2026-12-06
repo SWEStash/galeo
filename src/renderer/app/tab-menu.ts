@@ -8,17 +8,19 @@ interface TabMenuDeps {
   say: (message: string) => void;
   /** Opens Move to window… for the shown tab. */
   chooseWindow: () => void;
+  /** Asks in place for a new group's name, to put the tab in (ADR-043). */
+  newGroup: (id: string) => void;
 }
 
 /**
  * A tab's right-click menu (UX F4): main shows it, copies and reveals; the page runs the rest on that
  * tab as their shortcuts do. Move to window… asks about the shown tab, so the tab is shown first.
  */
-export function showTabMenu(id: string, { store, say, chooseWindow }: TabMenuDeps): Promise<void> {
-  return window.galeo.tabs.menu(id).then((choice) => runTabMenuChoice(choice, id, { store, say, chooseWindow }), unlessClosed(say, "The tab's menu couldn't open"));
+export function showTabMenu(id: string, deps: TabMenuDeps): Promise<void> {
+  return window.galeo.tabs.menu(id).then((choice) => runTabMenuChoice(choice, id, deps), unlessClosed(deps.say, "The tab's menu couldn't open"));
 }
 
-export function runTabMenuChoice(choice: TabMenuChoice | null, id: string, { store, say, chooseWindow }: TabMenuDeps): void {
+export function runTabMenuChoice(choice: TabMenuChoice | null, id: string, { store, say, chooseWindow, newGroup }: TabMenuDeps): void {
   const tab = store.getSnapshot().tabs.find((each) => each.id === id);
   if (!choice || !tab) return;
   if (choice === 'close') store.close(id);
@@ -26,6 +28,7 @@ export function runTabMenuChoice(choice: TabMenuChoice | null, id: string, { sto
   else if (choice === 'reopen') store.reopenClosed();
   else if (choice === 'pin') store.pin(id, !tab.pinned);
   else if (choice === 'move-new') moveShownTab(id, 'new', say);
+  else if (choice === 'group-new') newGroup(id);
   else {
     store.activate(id);
     chooseWindow();
