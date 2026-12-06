@@ -15,56 +15,69 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="hero">
-    <img class="logo" src="galeo.svg" alt="" width="80" height="80">
-    <h1>galeo</h1>
-    <p class="tagline">A fast, private desktop viewer and editor for the plans, notes, logs and data
-      that coding-agent work produces.</p>
-    <ul class="points">
-      <li>Markdown, logs, JSON, CSV, YAML and code</li>
-      <li>Never connects to the network</li>
-      <li>Linux · macOS and Windows previews</li>
-    </ul>
-    <p class="actions">
-      <a class="button" href="#install">Install</a>
-      <a class="button secondary" href="https://github.com/SWEStash/galeo">Source on GitHub</a>
-    </p>
-    <!-- The demo loads only when asked for (site.js); without the script, or where it doesn't fit, it is a link. -->
-    <div class="demo-frame">
-      <picture>
-        <source srcset="screenshots/demo-dark.png" media="(prefers-color-scheme: dark)">
-        <img src="screenshots/demo-light.png" width="1280" height="800"
-             alt="galeo's live demo: a garden shed plan in a tab, with a frame plan, a CSV, a JSON file, a log and a roof plan open beside it.">
-      </picture>
-      <div class="start">
-        <div>
-          <button type="button" class="button" hidden>▶ Try it live</button>
-          <a class="button link" href="demo/">Open the live demo</a>
-          <small>galeo runs here in your browser, with sample files. Nothing leaves the page.</small>
+  <!-- The site's menu bar and footer: scripts/build-guide.mjs copies both into the user guide's pages. -->
+  <header class="site-bar">
+    <nav aria-label="Site">
+      <a class="brand" href="./"><img src="galeo.svg" alt="" width="24" height="24"><span>galeo</span></a>
+      <ul>
+        <li><a href="#what">Features</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="docs/">User guide</a></li>
+        <li><a href="https://github.com/SWEStash/galeo">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <img class="logo" src="galeo.svg" alt="" width="80" height="80">
+      <h1>galeo</h1>
+      <p class="tagline">A fast, private desktop viewer and editor for the plans, notes, logs and data
+        that coding-agent work produces.</p>
+      <ul class="points">
+        <li>Markdown, logs, JSON, CSV, YAML and code</li>
+        <li>Never connects to the network</li>
+        <li>Linux · macOS and Windows previews</li>
+      </ul>
+      <p class="actions">
+        <a class="button" href="#install">Install</a>
+        <a class="button secondary" href="docs/">Read the guide</a>
+      </p>
+      <!-- The demo loads only when asked for (site.js); without the script, or where it doesn't fit, it is a link. -->
+      <div class="demo-frame" id="demo">
+        <picture>
+          <source srcset="screenshots/demo-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="screenshots/demo-light.png" width="1280" height="800"
+               alt="galeo's live demo: a garden shed plan in a tab, with a frame plan, a CSV, a JSON file, a log and a roof plan open beside it.">
+        </picture>
+        <div class="start">
+          <div>
+            <button type="button" class="button" hidden>▶ Try it live</button>
+            <a class="button link" href="demo/">Open the live demo</a>
+            <small>galeo runs here in your browser, with sample files. Nothing leaves the page.</small>
+          </div>
         </div>
       </div>
+      <p class="demo-under"><span>Some keys belong to your browser (Ctrl+W, Ctrl+Tab); the demo's plan lists the
+        others.</span> <a href="demo/">Open full screen ↗</a></p>
     </div>
-    <p class="demo-under"><span>Some keys belong to your browser (Ctrl+W, Ctrl+Tab); the demo's plan lists the
-      others.</span> <a href="demo/">Open full screen ↗</a></p>
-  </header>
 
-  <main id="main">
     <section aria-labelledby="what">
       <h2 id="what">What it does</h2>
       <div class="cards">
         <div><h3>Reading</h3><p>GitHub-style Markdown with code, math and Mermaid diagrams. Files reload when they
-          change on disk.</p></div>
+          change on disk.</p><p class="more"><a href="docs/markdown.html">Read more<span class="visually-hidden"> about reading</span> →</a></p></div>
         <div><h3>Editing</h3><p>Raw text with a live split preview, and Vim keys and spell check if you want them.
-          Saving keeps the file's encoding, line endings and permissions.</p></div>
+          Saving keeps the file's encoding, line endings and permissions.</p><p class="more"><a href="docs/editing.html">Read more<span class="visually-hidden"> about editing</span> →</a></p></div>
         <div><h3>JSON, CSV and logs</h3><p>JSON as a tree, CSV and TSV as a table with its header in view, logs with
-          level badges that follow as they grow.</p></div>
+          level badges that follow as they grow.</p><p class="more"><a href="docs/reading.html">Read more<span class="visually-hidden"> about json, csv and logs</span> →</a></p></div>
         <div><h3>Find in all tabs</h3><p>Every match in the window's tabs, unsaved ones included, one keystroke
-          away.</p></div>
+          away.</p><p class="more"><a href="docs/tabs-and-windows.html#find-in-all-tabs">Read more<span class="visually-hidden"> about find in all tabs</span> →</a></p></div>
         <div><h3>Tabs, windows, profiles</h3><p>Tabs on top or on the left that move between windows. Sessions come
-          back, and each project can have its own profile.</p></div>
+          back, and each project can have its own profile.</p><p class="more"><a href="docs/tabs-and-windows.html">Read more<span class="visually-hidden"> about tabs, windows, profiles</span> →</a></p></div>
         <div><h3>Following agents</h3><p>A file an agent changes gets a dot on its tab; showing it marks what changed
           since you last looked. <a href="docs/agents.html">Open
-          each file an agent writes</a>.</p></div>
+          each file an agent writes</a>.</p><p class="more"><a href="docs/following-changes.html">Read more<span class="visually-hidden"> about following agents</span> →</a></p></div>
       </div>
       <p>YAML, TOML, JSON Lines and source code open highlighted. MDX renders with nothing in it running.</p>
       <div class="gallery">
@@ -273,14 +286,36 @@ galeo --profile acme plan.md    # in the "acme" profile</code></pre>
 
   </main>
 
-  <footer>
-    <nav aria-label="Project links">
-      <a href="https://github.com/SWEStash/galeo/releases">Releases</a>
-      <a href="docs/">User guide</a>
-      <a href="https://github.com/SWEStash/galeo/blob/main/docs/ARCHITECTURE.md">Architecture</a>
-      <a href="https://github.com/SWEStash/galeo/issues">Issues</a>
-      <a href="https://github.com/SWEStash/galeo/blob/main/LICENSE">MIT licence</a>
+  <footer class="site-footer">
+    <div class="footer-about">
+      <a class="brand" href="./"><img src="galeo.svg" alt="" width="24" height="24"><span>galeo</span></a>
+      <p>A fast, private desktop viewer and editor for what coding agents write. It never connects to the
+        network.</p>
+    </div>
+    <nav aria-labelledby="footer-use">
+      <h2 id="footer-use">Use galeo</h2>
+      <ul>
+        <li><a href="#install">Install</a></li>
+        <li><a href="demo/">Live demo</a></li>
+        <li><a href="docs/getting-started.html">Getting started</a></li>
+        <li><a href="docs/">User guide</a></li>
+        <li><a href="docs/keyboard.html">Keyboard shortcuts</a></li>
+        <li><a href="https://github.com/SWEStash/galeo/releases">Releases</a></li>
+      </ul>
     </nav>
+    <nav aria-labelledby="footer-project">
+      <h2 id="footer-project">Project</h2>
+      <ul>
+        <li><a href="https://github.com/SWEStash/galeo">Source on GitHub</a></li>
+        <li><a href="https://github.com/SWEStash/galeo/issues">Issues and ideas</a></li>
+        <li><a href="docs/privacy.html">Privacy</a></li>
+        <li><a href="https://github.com/SWEStash/galeo/blob/main/docs/security/threat-model.md">Threat model</a></li>
+        <li><a href="https://github.com/SWEStash/galeo/security/advisories/new">Report a security problem</a></li>
+        <li><a href="https://github.com/SWEStash/galeo/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
+      </ul>
+    </nav>
+    <p class="fineprint">galeo is free software under the
+      <a href="https://github.com/SWEStash/galeo/blob/main/LICENSE">MIT licence</a>.</p>
   </footer>
 </body>
 </html>

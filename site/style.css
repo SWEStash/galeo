@@ -67,9 +67,7 @@ pre:focus-visible,
   top: 1rem;
 }
 
-.hero,
-main,
-footer {
+main {
   max-width: 68rem;
   margin: 0 auto;
   padding: 0 1.5rem;
@@ -558,22 +556,123 @@ li {
   margin-bottom: 0.5rem;
 }
 
-footer {
-  margin-top: 4rem;
-  padding-top: 1.5rem;
-  padding-bottom: 3rem;
-  border-top: 1px solid var(--border);
+/* The site's menu bar and footer, on the landing page and the guide's pages alike. */
+.site-bar {
+  border-bottom: 1px solid var(--border);
 }
 
-footer nav {
+.site-bar nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0.8rem 1.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-bar ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+
+.site-bar li {
+  margin: 0;
+}
+
+.site-bar ul a {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.site-bar ul a:hover,
+.site-bar ul a[aria-current] {
+  color: var(--link);
+}
+
+.site-bar ul a[aria-current] {
+  font-weight: 600;
+}
+
+.site-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 3rem;
+  max-width: 76rem;
+  margin: 4rem auto 0;
+  padding: 2rem 1.5rem 3rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+}
+
+.footer-about p {
+  max-width: 24rem;
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+}
+
+.site-footer h2 {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.site-footer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer li {
+  margin-bottom: 0.35rem;
+}
+
+.fineprint {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cards .more {
+  margin-top: 0.6rem;
   font-size: 0.95rem;
 }
 
 @media (max-width: 40rem) {
+  .site-bar nav {
+    padding: 0.8rem 1rem;
+  }
+
+  .site-bar ul {
+    gap: 0.25rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  .site-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .hero {
     padding-top: 2.5rem;
   }
@@ -587,26 +686,7 @@ footer nav {
   }
 }
 
-/* The user guide's pages under /docs/ (ADR-044): a header, a sidebar and the page, in the site's colours. */
-.guide-header {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  max-width: 76rem;
-  margin: 0 auto;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.guide-header .home {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--fg);
-  font-weight: 600;
-  text-decoration: none;
-}
-
+/* The user guide's pages under /docs/ (ADR-044): a sidebar and the page, between the site's menu bar and footer, in the site's colours. */
 .guide-layout {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
