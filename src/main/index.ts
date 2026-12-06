@@ -33,6 +33,7 @@ import { TabDrags } from '../core/tabs/drags';
 import { WarmTabs } from '../core/tabs/lifecycle';
 import { forPage } from '../core/tabs/page';
 import { MemoryPressure } from '../core/tabs/pressure';
+import { folderGroupName } from '../core/tabs/folder-groups';
 import { TabRegistry, type WindowState } from '../core/tabs/registry';
 import type { OpenRequest, OsShell } from '../core/ports';
 import type { EventName, Events, OtherWindow, ProfileResult, ProfilesState, StartInfo } from '../shared/contracts';
@@ -1057,6 +1058,7 @@ function start(initialMode: StartupMode): void {
           now: Date.now,
           input,
           menus,
+          folderGroup: (path) => folderGroupName(fs, path),
           move: moveTab,
           tearOff,
           windows: otherWindows,

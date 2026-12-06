@@ -574,6 +574,26 @@ export class TabRegistry {
     return run !== null && this.move(id, window, run.end, group);
   }
 
+  /**
+   * Puts each loose, unpinned file tab that `names` names (by tab id) in the window's group of that name,
+   * making the group when there is none (ADR-043: Group tabs by folder). Returns how many tabs it grouped.
+   */
+  groupByNames(window: number, names: ReadonlyMap<string, string>): number {
+    const wanted = new Map<string, string[]>();
+    for (const tab of this.snapshot(window).tabs) {
+      const name = names.get(tab.id);
+      if (name === undefined || tab.group || tab.pinned || tab.kind === 'settings') continue;
+      wanted.set(name, [...(wanted.get(name) ?? []), tab.id]);
+    }
+    let grouped = 0;
+    for (const [name, ids] of wanted) {
+      const existing = this.snapshot(window).groups?.find((group) => group.name === name);
+      if (existing) grouped += ids.filter((id) => this.addToGroup(id, window, existing.id)).length;
+      else if (this.createGroup(window, ids, name) !== null) grouped += ids.length;
+    }
+    return grouped;
+  }
+
   /** Takes the tab out of its group, to just after it. */
   removeFromGroup(id: string, window: number): boolean {
     const group = this.owned(id, window)?.group;

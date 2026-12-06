@@ -8,7 +8,7 @@ type Naming = { kind: 'new'; tab: string } | { kind: 'rename'; group: string };
 
 /**
  * The page's side of tab groups (ADR-043): collapsing and expanding (said in the status line), a group's
- * menu, its name asked for in place, and Ctrl+Shift+G on the shown tab. Main makes and changes the groups.
+ * menu, its name asked for in place, Ctrl+Shift+G on the shown tab, and Group tabs by folder. Main makes and changes the groups.
  */
 export function useTabGroups(store: TabStore, say: (message: string) => void) {
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -25,11 +25,18 @@ export function useTabGroups(store: TabStore, say: (message: string) => void) {
     for (const tab of store.getSnapshot().tabs.filter((each) => each.group === id)) store.close(tab.id);
   };
 
+  const byFolder = () =>
+    void window.galeo.tabs.groupByFolder().then(
+      (count) => say(count === 0 ? 'No loose tab is in a git repository' : count === 1 ? 'Grouped 1 tab by folder' : `Grouped ${count} tabs by folder`),
+      reportFailure(say, "The tabs couldn't be grouped"),
+    );
+
   const groupMenu = (id: string) =>
     void window.galeo.tabs.groupLabelMenu(id).then((choice) => {
       if (choice === 'collapse' || choice === 'expand') collapse(id, choice === 'collapse');
       else if (choice === 'rename') setNaming({ kind: 'rename', group: id });
       else if (choice === 'close-tabs') closeTabs(id);
+      else if (choice === 'group-by-folder') byFolder();
     }, reportFailure(say, "The group's menu couldn't open"));
 
   const newGroup = (tab: string) => setNaming({ kind: 'new', tab });
@@ -42,6 +49,7 @@ export function useTabGroups(store: TabStore, say: (message: string) => void) {
       else void window.galeo.tabs.groupMenu(tab.id).then((choice) => choice === 'group-new' && newGroup(tab.id), reportFailure(say, "The tab's group menu couldn't open"));
       return true;
     },
+    groupByFolder: byFolder,
   });
 
   const done = (name: string | null) => {
@@ -68,6 +76,7 @@ export function useTabGroups(store: TabStore, say: (message: string) => void) {
     collapse,
     groupMenu,
     newGroup,
+    byFolder,
     rename: (id: string) => setNaming({ kind: 'rename', group: id }),
   };
 }

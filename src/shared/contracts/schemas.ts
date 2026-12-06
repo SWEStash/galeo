@@ -141,6 +141,7 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'tabs.groupLabelMenu': z.tuple([documentId]),
   'tabs.groupRename': z.tuple([documentId, z.string().max(1000)]),
   'tabs.groupCollapse': z.tuple([documentId, z.boolean()]),
+  'tabs.groupByFolder': z.tuple([]),
   'tabs.viewState': z.tuple([documentId, tabViewState]),
   'tabs.close': z.tuple([documentId]),
   'tabs.reopenClosed': z.tuple([]),

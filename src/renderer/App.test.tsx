@@ -145,6 +145,7 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       groupLabelMenu: vi.fn().mockResolvedValue(null),
       groupRename: vi.fn().mockResolvedValue(undefined),
       groupCollapse: vi.fn().mockResolvedValue(undefined),
+      groupByFolder: vi.fn().mockResolvedValue(0),
       viewState: vi.fn().mockResolvedValue(undefined),
       openSettings: vi.fn().mockResolvedValue('settings-1'),
       onChanged: vi.fn((listener: (snapshot: TabSnapshot) => void) => {

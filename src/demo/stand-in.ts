@@ -192,6 +192,8 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
     'tabs.groupLabelMenu': () => null,
     'tabs.groupRename': (group, name) => void tabs.renameGroup(WINDOW, group, name),
     'tabs.groupCollapse': (group, collapsed) => void tabs.setGroupCollapsed(WINDOW, group, collapsed),
+    // The demo's files are in no repository.
+    'tabs.groupByFolder': () => 0,
     'tabs.close': (id) => {
       if (tabs.close(id, WINDOW)) grants.revoke(id, WINDOW);
     },

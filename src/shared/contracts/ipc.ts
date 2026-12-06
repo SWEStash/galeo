@@ -41,10 +41,10 @@ export interface ProfileView {
 
 /** Another window a tab can move to (ADR-019): its profile, and the file its shown tab has (null: none). */
 /** What a tab's right-click menu hands back to the page: the command it runs on that tab. */
-export const TAB_MENU_CHOICES = ['close', 'close-others', 'reopen', 'move-new', 'move-to', 'pin', 'group-new'] as const;
+export const TAB_MENU_CHOICES = ['close', 'close-others', 'reopen', 'move-new', 'move-to', 'pin', 'group-new', 'group-by-folder'] as const;
 export type TabMenuChoice = (typeof TAB_MENU_CHOICES)[number];
 /** What a tab group's menu hands back to the page (ADR-043); main recolours and ungroups itself. */
-export const GROUP_MENU_CHOICES = ['collapse', 'expand', 'rename', 'close-tabs'] as const;
+export const GROUP_MENU_CHOICES = ['collapse', 'expand', 'rename', 'close-tabs', 'group-by-folder'] as const;
 export type GroupMenuChoice = (typeof GROUP_MENU_CHOICES)[number];
 
 /** What the document's right-click menu hands back to the page: the command it runs on the shown document. */
@@ -168,6 +168,7 @@ export const CHANNELS = [
   'tabs.groupLabelMenu',
   'tabs.groupRename',
   'tabs.groupCollapse',
+  'tabs.groupByFolder',
   'tabs.viewState',
   'tabs.close',
   'tabs.reopenClosed',
@@ -341,6 +342,8 @@ export interface Requests {
   'tabs.groupRename': [group: string, name: string];
   /** Collapses or expands the group; the page first moves off its shown tab. */
   'tabs.groupCollapse': [group: string, collapsed: boolean];
+  /** Groups the window's loose tabs by their repository and first folder (ADR-043). */
+  'tabs.groupByFolder': [];
   'tabs.viewState': [id: string, state: TabViewState];
   'tabs.close': [id: string];
   /** Brings back the window's most recently closed tab. */
@@ -479,6 +482,8 @@ export interface Responses {
   'tabs.groupLabelMenu': GroupMenuChoice | null;
   'tabs.groupRename': void;
   'tabs.groupCollapse': void;
+  /** How many tabs it grouped. */
+  'tabs.groupByFolder': number;
   'tabs.viewState': void;
   'tabs.close': void;
   /** The reopened tab's id, or null when none was closed. */

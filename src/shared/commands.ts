@@ -61,6 +61,7 @@ export const COMMANDS = {
   moveTabToWindow: { label: 'Move tab to window…', group: 'Tabs', runs: 'page' },
   togglePin: { label: 'Pin or unpin tab', group: 'Tabs', runs: 'page' },
   groupTab: { label: 'Group tab…', group: 'Tabs', runs: 'page' },
+  groupByFolder: { label: 'Group tabs by folder', group: 'Tabs', runs: 'page' },
   profileMenu: { label: 'Profile menu', group: 'App', runs: 'page' },
   settings: { label: 'Settings', group: 'App', runs: 'page' },
   zoomIn: { label: 'Zoom in', group: 'View', runs: 'page' },

@@ -46,6 +46,12 @@ double-click on the label, renames it; in the side panel ← and → collapse an
 are never in a group: pinning a tab takes it out. A tab opened from a link in a grouped tab joins that
 group; any other new tab stays out of groups. Groups come back with the session.
 
+*Group tabs by folder*, in the palette, a tab's menu or a group's menu, groups the window's loose tabs
+once: each file joins the group of its git repository's folder and the first folder below it (`acme /
+docs`), or `acme` for a file at the repository's top, and a group already of that name takes it in.
+Files outside a repository, pinned tabs and tabs already in a group stay as they are. The groups it makes
+are ordinary groups; nothing regroups later.
+
 ## Tabs on the left
 
 A profile can put its tabs on the left instead (Settings → **Window** → Tabs: Left, or *Put tabs on the left*

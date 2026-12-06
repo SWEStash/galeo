@@ -10,6 +10,8 @@ interface TabMenuDeps {
   chooseWindow: () => void;
   /** Asks in place for a new group's name, to put the tab in (ADR-043). */
   newGroup: (id: string) => void;
+  /** Groups the window's loose tabs by folder (ADR-043). */
+  groupByFolder: () => void;
 }
 
 /**
@@ -20,7 +22,7 @@ export function showTabMenu(id: string, deps: TabMenuDeps): Promise<void> {
   return window.galeo.tabs.menu(id).then((choice) => runTabMenuChoice(choice, id, deps), unlessClosed(deps.say, "The tab's menu couldn't open"));
 }
 
-export function runTabMenuChoice(choice: TabMenuChoice | null, id: string, { store, say, chooseWindow, newGroup }: TabMenuDeps): void {
+export function runTabMenuChoice(choice: TabMenuChoice | null, id: string, { store, say, chooseWindow, newGroup, groupByFolder }: TabMenuDeps): void {
   const tab = store.getSnapshot().tabs.find((each) => each.id === id);
   if (!choice || !tab) return;
   if (choice === 'close') store.close(id);
@@ -29,6 +31,7 @@ export function runTabMenuChoice(choice: TabMenuChoice | null, id: string, { sto
   else if (choice === 'pin') store.pin(id, !tab.pinned);
   else if (choice === 'move-new') moveShownTab(id, 'new', say);
   else if (choice === 'group-new') newGroup(id);
+  else if (choice === 'group-by-folder') groupByFolder();
   else {
     store.activate(id);
     chooseWindow();

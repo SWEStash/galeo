@@ -27,6 +27,7 @@ type TabChannels =
   | 'tabs.groupLabelMenu'
   | 'tabs.groupRename'
   | 'tabs.groupCollapse'
+  | 'tabs.groupByFolder'
   | 'tabs.viewState'
   | 'tabs.close'
   | 'tabs.reopenClosed'
@@ -65,6 +66,8 @@ interface TabHandlerDeps {
   input: Pick<InputCredits, 'spend' | 'spendPress' | 'received'>;
   /** The tab's right-click menu, built and shown by main. */
   menus: Pick<DocumentMenus, 'tab' | 'groupMenu' | 'groupLabelMenu'>;
+  /** The group *Group tabs by folder* puts a file in, or null outside a repository (ADR-043). */
+  folderGroup: (path: string) => Promise<string | null>;
   /** Moves a tab to another window, at `position`: false when main refused. */
   move: (id: string, from: number, to: number, position: number) => boolean;
   /** Moves a tab to a new window of its profile. */
@@ -169,6 +172,12 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
     },
     'tabs.groupCollapse': ([group, collapsed], event) => {
       if (!tabs.setGroupCollapsed(event.sender.id, group, collapsed)) resync(event.sender.id);
+    },
+    'tabs.groupByFolder': async (_args, event) => {
+      const window = event.sender.id;
+      const loose = tabs.snapshot(window).tabs.filter((tab) => !tab.group && !tab.pinned && tab.kind !== 'settings');
+      const named = await Promise.all(loose.map(async (tab) => [tab.id, await deps.folderGroup(tab.path)] as const));
+      return tabs.groupByNames(window, new Map(named.filter((entry): entry is readonly [string, string] => entry[1] !== null)));
     },
     'tabs.close': ([id], event) => {
       const window = event.sender.id;
