@@ -1,5 +1,6 @@
 // Builds the user guide (docs/guide/*.md) as the website's /docs/ pages (ADR-044): each page rendered as GitHub
-// renders it, its links rewritten for the site, in the site's frame with a sidebar taken from the guide's README.
+// renders it, its links rewritten for the site, with a sidebar taken from the guide's README, between the site's
+// menu bar and footer, copied from site/index.html so the site has one of each.
 // `node scripts/build-guide.mjs <folder>` writes the pages there; `--check` builds into a temporary folder and
 // fails on a link it can't place or a page the sidebar leaves out.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ import { unified } from 'unified';
 
 const GUIDE = 'docs/guide';
 const SITE = 'site';
+const LANDING = 'site/index.html';
 const REPO = 'https://github.com/SWEStash/galeo';
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 /** The site's CSP without script or frames: the guide's pages run nothing. */
@@ -80,6 +82,33 @@ function rewriteLinks(root, page) {
   };
 }
 
+/**
+ * A link of the landing page's menu bar or footer, as a page under /docs/ needs it: `docs/x.html` is a sibling,
+ * `docs/` the guide's index, anything else on the site one folder up. Web links stay as they are.
+ */
+export function fromDocs(target) {
+  if (EXTERNAL.test(target) || target.startsWith('//') || target.startsWith('/')) return target;
+  if (target === 'docs/') return 'index.html';
+  if (target.startsWith('docs/')) return target.slice('docs/'.length);
+  return `../${target === './' ? '' : target}`;
+}
+
+/**
+ * The landing page's menu bar and footer, rewritten for /docs/ (`fromDocs`), with the menu's *User guide* marked as
+ * the section the page is in. Throws when the landing page has either missing.
+ */
+export function readChrome(html) {
+  const part = (pattern, name) => {
+    const found = html.match(pattern);
+    if (!found) throw new Error(`${LANDING} has no ${name}`);
+    return found[0].replace(/\b(href|src)="([^"]*)"/g, (_, attribute, value) => `${attribute}="${fromDocs(value)}"`);
+  };
+  const bar = part(/<header class="site-bar">[\s\S]*?<\/header>/, '<header class="site-bar">');
+  const footer = part(/<footer class="site-footer">[\s\S]*?<\/footer>/, '<footer class="site-footer">');
+  if (!bar.includes('<a href="index.html">')) throw new Error(`${LANDING}'s menu bar doesn't link to the user guide (docs/)`);
+  return { bar: bar.replace('<a href="index.html">', '<a href="index.html" aria-current="true">'), footer };
+}
+
 /** The sidebar: the README's `## ` groups and the pages each lists, in order. */
 export function readNav(markdown) {
   const tree = unified().use(remarkParse).parse(markdown);
@@ -111,7 +140,7 @@ function renderNav(groups, current) {
   return `<nav class="guide-nav" aria-label="User guide"><p><a href="index.html"${home}>Contents</a></p><ul>${list}</ul></nav>`;
 }
 
-function renderPage({ title, body, nav, previous, next }) {
+function renderPage({ title, body, nav, previous, next, chrome }) {
   const step = (page, rel, label) =>
     page ? `<a rel="${rel}" href="${escape(htmlName(page.file))}"><span>${label}</span> ${escape(page.title)}</a>` : '';
   const pager = previous || next ? `<nav class="pager" aria-label="Previous and next">${step(previous, 'prev', 'Previous')}${step(next, 'next', 'Next')}</nav>` : '';
@@ -128,10 +157,7 @@ function renderPage({ title, body, nav, previous, next }) {
 </head>
 <body class="guide">
   <a class="skip" href="#main">Skip to content</a>
-  <header class="guide-header">
-    <a class="home" href="../"><img src="../galeo.svg" alt="" width="28" height="28"> galeo</a>
-    <a href="index.html">User guide</a>
-  </header>
+  ${chrome.bar}
   <div class="guide-layout">
     ${nav}
     <main id="main">
@@ -141,15 +167,7 @@ ${body}
       ${pager}
     </main>
   </div>
-  <footer>
-    <nav aria-label="Project links">
-      <a href="${REPO}/releases">Releases</a>
-      <a href="index.html">User guide</a>
-      <a href="${REPO}/blob/main/docs/ARCHITECTURE.md">Architecture</a>
-      <a href="${REPO}/issues">Issues</a>
-      <a href="${REPO}/blob/main/LICENSE">MIT licence</a>
-    </nav>
-  </footer>
+  ${chrome.footer}
 </body>
 </html>
 `;
@@ -160,6 +178,8 @@ export function buildGuide(root, out) {
   const dir = path.join(root, GUIDE);
   const pages = readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
   const groups = readNav(readFileSync(path.join(dir, 'README.md'), 'utf8'));
+  const landing = readFileSync(path.join(root, LANDING), 'utf8');
+  const chrome = readChrome(landing);
   const order = groups.flatMap((g) => g.pages);
   const listed = new Set(order.map((p) => p.file));
   const missing = pages.filter((p) => p !== 'README.md' && !listed.has(p));
@@ -169,6 +189,8 @@ export function buildGuide(root, out) {
 
   mkdirSync(out, { recursive: true });
   const written = [];
+  /** The ids on each written page, to check the landing page's links into the guide. */
+  const ids = new Map();
   for (const page of pages) {
     const tree = unified()
       .use(remarkParse)
@@ -190,9 +212,17 @@ export function buildGuide(root, out) {
       nav: renderNav(groups, page),
       previous: at > 0 ? order[at - 1] : null,
       next: at >= 0 && at < order.length - 1 ? order[at + 1] : null,
+      chrome,
     });
     writeFileSync(path.join(out, htmlName(page)), html);
     written.push(htmlName(page));
+    ids.set(htmlName(page), new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])));
+  }
+  for (const [, target] of landing.matchAll(/\bhref="docs\/([^"]*)"/g)) {
+    const [file, anchor] = target.split('#');
+    const name = file || 'index.html';
+    if (!ids.has(name)) throw new Error(`${LANDING} links to docs/${target}, which the guide doesn't have`);
+    if (anchor && !ids.get(name).has(anchor)) throw new Error(`${LANDING} links to docs/${target}: no #${anchor} on that page`);
   }
   return written;
 }

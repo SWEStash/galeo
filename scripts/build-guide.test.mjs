@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeTempTree as tree } from '../tests/helpers/index.ts';
-import { buildGuide, placeLink, readNav } from './build-guide.mjs';
+import { buildGuide, fromDocs, placeLink, readChrome, readNav } from './build-guide.mjs';
 
+const LANDING = (extra = '') =>
+  `<body><header class="site-bar"><nav><a class="brand" href="./"><img src="galeo.svg" alt=""></a>` +
+  `<a href="#install">Install</a><a href="docs/">User guide</a></nav></header><main>${extra}</main>` +
+  `<footer class="site-footer"><a href="docs/one.html">One</a><a href="https://example.org/">Web</a></footer></body>`;
 const INDEX = '# Guide\n\n## Start\n\n- [One](one.md): the first\n- [Two](two.md)\n';
 const BASE = {
   'docs/guide/README.md': INDEX,
@@ -12,6 +16,7 @@ const BASE = {
   'docs/development.md': '# Development\n',
   'docs/decisions/ADR-001.md': '# ADR\n',
   'site/screenshots/shot.png': 'png',
+  'site/index.html': LANDING(),
 };
 
 function build(files = {}) {
@@ -49,6 +54,35 @@ describe('placeLink', () => {
   });
 });
 
+describe('fromDocs', () => {
+  it('rewrites a landing page link for a page under /docs/', () => {
+    expect(fromDocs('docs/')).toBe('index.html');
+    expect(fromDocs('docs/keyboard.html#top')).toBe('keyboard.html#top');
+    expect(fromDocs('#install')).toBe('../#install');
+    expect(fromDocs('./')).toBe('../');
+    expect(fromDocs('demo/')).toBe('../demo/');
+    expect(fromDocs('https://example.org/')).toBe('https://example.org/');
+  });
+});
+
+describe('readChrome', () => {
+  it("takes the landing page's menu bar and footer, and marks the guide as the current section", () => {
+    const { bar, footer } = readChrome(LANDING());
+    expect(bar).toContain('<a class="brand" href="../"><img src="../galeo.svg" alt=""></a>');
+    expect(bar).toContain('<a href="../#install">Install</a>');
+    expect(bar).toContain('<a href="index.html" aria-current="true">User guide</a>');
+    expect(footer).toContain('<a href="one.html">One</a><a href="https://example.org/">Web</a>');
+  });
+
+  it('refuses a landing page without a menu bar, a footer, or a link to the guide', () => {
+    expect(() => readChrome('<footer class="site-footer"></footer>')).toThrow('has no <header class="site-bar">');
+    expect(() => readChrome('<header class="site-bar"></header>')).toThrow('has no <footer class="site-footer">');
+    expect(() => readChrome('<header class="site-bar"><a href="#x">X</a></header><footer class="site-footer"></footer>')).toThrow(
+      "menu bar doesn't link to the user guide",
+    );
+  });
+});
+
 describe('readNav', () => {
   it("takes the README's groups and the pages each lists, in order", () => {
     expect(readNav('# G\n\nIntro [x](x.md).\n\n## A\n\n- [One](one.md): text\n\n## B\n\n- [`Two`](two.md#part)\n')).toEqual([
@@ -64,6 +98,18 @@ describe('buildGuide', () => {
     expect(written.sort()).toEqual(['index.html', 'one.html', 'two.html']);
     expect(page('one.html')).toContain('<title>Page one · galeo user guide</title>');
     expect(page('one.html')).toContain('<h2 id="a-part">A part</h2>');
+  });
+
+  it("puts the landing page's menu bar and footer on every page", () => {
+    const html = build().page('two.html');
+    expect(html).toContain('<a href="index.html" aria-current="true">User guide</a>');
+    expect(html).toContain('<footer class="site-footer"><a href="one.html">One</a>');
+  });
+
+  it("refuses a landing page link to a guide page or anchor that doesn't exist", () => {
+    expect(() => build({ 'site/index.html': LANDING('<a href="docs/gone.html">x</a>') })).toThrow("links to docs/gone.html, which the guide doesn't have");
+    expect(() => build({ 'site/index.html': LANDING('<a href="docs/one.html#nowhere">x</a>') })).toThrow('no #nowhere on that page');
+    expect(() => build({ 'site/index.html': LANDING('<a href="docs/one.html#a-part">x</a>') })).not.toThrow();
   });
 
   it('carries a CSP that allows no script', () => {
