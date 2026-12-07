@@ -8,7 +8,7 @@ GALEO_BIN="${GALEO_BIN:-/opt/galeo/galeo}"
 
 die() {
   printf 'galeo: %s\n' "$1" >&2
-  printf 'usage: galeo [--profile NAME] [--new-window] [--watch DIR] [--no-sandbox] [file...] [-- file...]\n' >&2
+  printf 'usage: galeo [--profile NAME] [--new-window] [--watch DIR] [--no-sandbox] [-h | --help] [--version] [file...] [-- file...]\n' >&2
   exit 2
 }
 
@@ -28,7 +28,7 @@ while [ "$remaining" -gt 0 ]; do
         reading_flags=0
         continue
         ;;
-      --new-window | --no-sandbox | --galeo-sandbox-unavailable=*)
+      --new-window | --no-sandbox | --galeo-sandbox-unavailable=* | --help | -h | --version)
         set -- "$@" "o$arg"
         continue
         ;;

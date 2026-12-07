@@ -17,6 +17,17 @@ export interface LaunchArgs {
   files: string[];
   /** The folder the window is to watch (`--watch DIR`, ADR-034), absolute; null for none. */
   watch: string | null;
+  /** `--help` (`-h`) or `--version`: print it and exit, opening nothing (#136). */
+  info: LaunchInfo | null;
+}
+
+export type LaunchInfo = 'help' | 'version';
+
+/** The flag that asks for `info`, or null for any other argument. */
+function infoFlag(arg: string): LaunchInfo | null {
+  if (arg === '--help' || arg === '-h') return 'help';
+  if (arg === '--version') return 'version';
+  return null;
 }
 
 type ParseResult = { ok: true; args: LaunchArgs } | { ok: false; error: string };
@@ -31,7 +42,7 @@ interface ParseContext {
 }
 
 function noArgs(): LaunchArgs {
-  return { profile: null, newWindow: false, noSandbox: false, sandboxUnavailable: null, files: [], watch: null };
+  return { profile: null, newWindow: false, noSandbox: false, sandboxUnavailable: null, files: [], watch: null, info: null };
 }
 
 /** Reads `--profile NAME` or `--profile=NAME` at `argv[i]` into `args`; the index of its last argument. */
@@ -80,6 +91,8 @@ export function parseArgv(argv: readonly string[], context: ParseContext): Parse
       break;
     }
     if (!arg.startsWith('-')) break;
+    const info = infoFlag(arg);
+    if (info) return { ok: true, args: { ...noArgs(), info } };
     if (arg === '--new-window') {
       args.newWindow = true;
     } else if (arg === '--no-sandbox') {
@@ -124,6 +137,8 @@ function parseCommandArgs(argv: readonly string[], context: ParseContext): Parse
       files.push(...argv.slice(i + 1));
       break;
     }
+    const info = infoFlag(arg);
+    if (info) return { ok: true, args: { ...noArgs(), info } };
     if (arg === '--new-window') {
       args.newWindow = true;
     } else if (isProfile(arg)) {

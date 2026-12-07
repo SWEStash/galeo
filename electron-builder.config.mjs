@@ -1,6 +1,11 @@
 // Packaging (ADR-008): .deb (official), .rpm (preview, ADR-036) and AppImage on Linux, unsigned macOS and Windows previews.
+import path from 'node:path';
 import { MAC_FILE_ASSOCIATIONS } from './scripts/lib/associations.mjs';
 import { MIME_TYPES } from './scripts/lib/desktop-entry.mjs';
+import { MAN_OUT, MAN_PAGES } from './scripts/lib/man-pages.mjs';
+
+/** fpm's `source=destination` arguments that put each man page where `man` looks (#136); after-pack writes them. */
+const manPageFiles = MAN_PAGES.map(({ installed }) => `${path.join(MAN_OUT, path.basename(installed))}=${installed}`);
 
 /** @type {import('electron-builder').Configuration} */
 export default {
@@ -55,6 +60,7 @@ export default {
     afterInstall: 'packaging/linux/after-install.tpl',
     afterRemove: 'packaging/linux/after-remove.tpl',
     appArmorProfile: 'packaging/linux/apparmor-profile.tpl',
+    fpm: manPageFiles,
   },
   // A CI-checked preview for Fedora and RHEL (ADR-036): no AppArmor; removal steps only on erase.
   rpm: {
@@ -63,6 +69,7 @@ export default {
     // Unused on Fedora, but each package target writes it into the shared linux-unpacked: without this the .rpm
     // build replaced the .deb's profile there with electron-builder's own.
     appArmorProfile: 'packaging/linux/apparmor-profile.tpl',
+    fpm: manPageFiles,
   },
 
   // The runner's own architecture, as on Windows: CI builds arm64 and x64 on their own runners.

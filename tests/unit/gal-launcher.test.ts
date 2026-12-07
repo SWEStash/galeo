@@ -76,6 +76,10 @@ describe.skipIf(process.platform === 'win32')('bin/gal', () => {
     ]);
   });
 
+  it.each(['--help', '-h', '--version'])('passes %s through for the app to answer, before the separator', (flag) => {
+    expect(gal('a.md', flag).argv).toEqual([flag, '--', path.join(dir, 'a.md')]);
+  });
+
   it('launches with only the separator when given nothing', () => {
     expect(gal().argv).toEqual(['--']);
   });

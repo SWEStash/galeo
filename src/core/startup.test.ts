@@ -8,6 +8,7 @@ const args = (overrides: Partial<LaunchArgs> = {}): LaunchArgs => ({
   noSandbox: false,
   sandboxUnavailable: null,
   files: [],
+  info: null,
   watch: null,
   ...overrides,
 });

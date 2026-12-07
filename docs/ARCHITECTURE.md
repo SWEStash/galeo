@@ -520,7 +520,8 @@ Chromium's sandbox on Ubuntu 24.04+), `/usr/bin/galeo` (to the wrapper, through
 `update-alternatives`) and `/usr/bin/gal` (Launcher),
 `/usr/share/applications/galeo.desktop` (`Exec=/opt/galeo/galeo -- %F`, MIME types),
 `/usr/share/mime/packages/galeo.xml` (the `text/mdx` type, copied there by the post-install
-script), `/usr/share/icons/hicolor/*/apps/galeo.png`. From the first release that ships it, the apt
+script), `/usr/share/icons/hicolor/*/apps/galeo.png`, `/usr/share/man/man1/galeo.1.gz` and `gal.1.gz`
+(the man page, `packaging/linux/galeo.1`; the `.rpm` installs it too). From the first release that ships it, the apt
 repository's public key is `/usr/share/keyrings/galeo-archive-keyring.asc` (copied there by the post-install
 script, removed with galeo), which a user's sources entry names in `Signed-By` (ADR-029). Per-user data lives only in the Config, State and
 Cache stores.
