@@ -73,6 +73,8 @@ describe('buildApi', () => {
       'dragStart',
       'dragEnd',
       'adopt',
+      'groupMove',
+      'groupDragStart',
       'moveTo',
       'windows',
       'openSettings',

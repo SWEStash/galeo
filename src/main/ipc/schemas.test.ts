@@ -128,10 +128,12 @@ describe('document channel arguments (SR-11)', () => {
     expect(accepts('settings.fonts', ['--all'])).toBe(false);
   });
 
-  it('tabs.move takes an id and a position', () => {
+  it('tabs.move takes an id, a position and, from a drop, the group it lands in or null (ADR-043)', () => {
     expect(accepts('tabs.move', [ID, 0])).toBe(true);
     expect(accepts('tabs.move', [ID, 9999])).toBe(true);
-    for (const bad of [[ID], [ID, -1], [ID, 1.5], [ID, 10_000], [ID, '1'], ['', 0], [ID, 0, 'extra']]) {
+    expect(accepts('tabs.move', [ID, 0, ID])).toBe(true);
+    expect(accepts('tabs.move', [ID, 0, null])).toBe(true);
+    for (const bad of [[ID], [ID, -1], [ID, 1.5], [ID, 10_000], [ID, '1'], ['', 0], [ID, 0, 5], [ID, 0, ''], [ID, 0, ID, 'extra']]) {
       expect(accepts('tabs.move', bad)).toBe(false);
     }
   });
@@ -139,6 +141,10 @@ describe('document channel arguments (SR-11)', () => {
   it('tab moves take an id, and where to: a position, a window id or a new window (ADR-019); a drag, its token (ADR-022)', () => {
     const TOKEN = '7d1f9a2b-3c4e-4f5a-8b6c-9d0e1f2a3b4c';
     expect(accepts('tabs.dragStart', [ID, TOKEN])).toBe(true);
+    expect(accepts('tabs.groupDragStart', [ID, TOKEN])).toBe(true);
+    expect(accepts('tabs.groupDragStart', [ID, 'not-a-token'])).toBe(false);
+    expect(accepts('tabs.groupMove', [ID, 3])).toBe(true);
+    expect(accepts('tabs.groupMove', [ID, -1])).toBe(false);
     expect(accepts('tabs.dragEnd', [ID, true])).toBe(true);
     expect(accepts('tabs.windows', [])).toBe(true);
     expect(accepts('tabs.adopt', [TOKEN, 0])).toBe(true);

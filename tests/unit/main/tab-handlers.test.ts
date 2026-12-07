@@ -57,6 +57,7 @@ function setup(closedWindows: { at: number | null; reopened: number[] } = { at: 
       return tabs.transfer(id, fromWindow, to, position);
     },
     tearOff: (id, fromWindow) => (tornOff.push([id, fromWindow]), true),
+    tearOffGroup: (group, fromWindow) => (tornOff.push([group, fromWindow]), true),
     windows: async (window) => [1, 2].filter((each) => each !== window).map((each) => ({ window: each, profile: 'p', accent: null, shows: null })),
     focus: (window) => focused.push(window),
     dragging: (on) => dragging.push(on),
@@ -127,6 +128,21 @@ describe('tabHandlers', () => {
     expect(snapshot.tabs.find((tab) => tab.id === b)!.group).toBeUndefined();
     expect(tabs.snapshot(2).groups ?? []).toEqual([]);
     expect(await handlers['tabs.groupByFolder']([], from(1))).toBe(0);
+  });
+
+  it('moves a dropped tab into the group it names, or out of every group; moves a whole group (ADR-043)', () => {
+    const { handlers, tabs, a, b, resynced } = setup();
+    const c = tabs.open('/d/c.md', 1, null, b).id;
+    const group = tabs.createGroup(1, [b, c], 'G')!;
+    handlers['tabs.move']([a, 1, group], from(1));
+    expect(tabs.snapshot(1).tabs.map((tab) => [tab.id, tab.group])).toEqual([[b, group], [a, group], [c, group]]);
+    handlers['tabs.move']([a, 3, null], from(1));
+    expect(tabs.snapshot(1).tabs.map((tab) => [tab.id, tab.group])).toEqual([[b, group], [c, group], [a, undefined]]);
+    handlers['tabs.groupMove']([group, 1], from(1));
+    expect(tabs.snapshot(1).tabs.map((tab) => tab.id)).toEqual([a, b, c]);
+    handlers['tabs.groupMove']([group, 0], from(2));
+    handlers['tabs.move']([a, 0, 'no-such-group'], from(1));
+    expect(resynced).toEqual([2, 1]);
   });
 
   it('gives a window its own tabs only', async () => {
@@ -462,6 +478,34 @@ describe('tabHandlers', () => {
       later(SETTLE_MS);
       expect(tornOff).toEqual([]);
       expect(dragging).toEqual([true, false]);
+    });
+
+    it("moves a dragged group's label to another window, once, by the token; a group dropped outside gets a window of its own only beside another tab (ADR-043)", () => {
+      const { handlers, input, moved, tornOff, later, tabs, a, b } = setup();
+      const group = tabs.createGroup(1, [a], 'Specs')!;
+      input.received(1);
+      expect(handlers['tabs.groupDragStart'](['no-such-group', k(1)], from(1))).toBe(false);
+      expect(handlers['tabs.groupDragStart']([group, k(2)], from(2))).toBe(false);
+      expect(handlers['tabs.groupDragStart']([group, k(3)], from(1))).toBe(true);
+      expect(handlers['tabs.adopt']([k(3), 0], from(2))).toBe(a);
+      expect(moved).toEqual([[a, 1, 2, 0]]);
+      expect(tabs.snapshot(2).groups).toMatchObject([{ name: 'Specs' }]);
+
+      const back = tabs.snapshot(2).groups![0]!.id;
+      tabs.open('/d/z.md', 2);
+      input.received(2);
+      handlers['tabs.groupDragStart']([back, k(4)], from(2));
+      handlers['tabs.dragEnd']([back, true], from(2));
+      later(SETTLE_MS);
+      expect(tornOff).toEqual([[back, 2]]);
+
+      // Window 1 holds only b now: grouped, it has no tab outside the group to keep.
+      const alone = tabs.createGroup(1, [b], 'Solo')!;
+      input.received(1);
+      handlers['tabs.groupDragStart']([alone, k(5)], from(1));
+      handlers['tabs.dragEnd']([alone, true], from(1));
+      later(SETTLE_MS);
+      expect(tornOff).toEqual([[back, 2]]);
     });
 
     it('starts a drag on a mouse press held since long before, once', () => {

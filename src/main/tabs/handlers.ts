@@ -6,7 +6,8 @@ import type { DocumentMenus } from '../../core/documents/menus';
 import type { WarmTabs } from '../../core/tabs/lifecycle';
 import { forPage } from '../../core/tabs/page';
 import type { TabRegistry } from '../../core/tabs/registry';
-import { searchTabs } from '../../core/tabs/search';
+import { transferGroup } from '../../core/tabs/group-transfer';
+import { searchable, searchTabs } from '../../core/tabs/search';
 import type { OtherWindow } from '../../shared/contracts/ipc';
 import type { Handlers } from '../ipc/register';
 
@@ -37,6 +38,8 @@ type TabChannels =
   | 'tabs.dragStart'
   | 'tabs.dragEnd'
   | 'tabs.adopt'
+  | 'tabs.groupMove'
+  | 'tabs.groupDragStart'
   | 'tabs.moveTo'
   | 'tabs.windows'
   | 'tabs.openSettings';
@@ -72,6 +75,8 @@ interface TabHandlerDeps {
   move: (id: string, from: number, to: number, position: number) => boolean;
   /** Moves a tab to a new window of its profile. */
   tearOff: (id: string, from: number) => boolean;
+  /** Moves a whole group to a new window of its profile (ADR-043). */
+  tearOffGroup: (group: string, from: number) => boolean;
   /** The galeo windows other than this one. */
   windows: (window: number) => Promise<OtherWindow[]>;
   focus: (window: number) => void;
@@ -96,6 +101,7 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
     const tab = tabs.get(id, window);
     return tab !== undefined && tab.kind !== 'settings';
   };
+  const hasGroup = (group: string, window: number) => tabs.snapshot(window).groups?.some((each) => each.id === group) === true;
   /** A tab leaves for a window of its own only when the window keeps another one. */
   const tearOff = (id: string, window: number) => tabs.list(window).length > 1 && deps.tearOff(id, window);
   const demoteAll = (window: number, ids: string[]) => {
@@ -201,16 +207,26 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
     // Only the sender's own tabs: open ones (not the settings tab) and those it closed (UX F16).
     'tabs.search': ([query], event) => {
       const window = event.sender.id;
-      const open = tabs.list(window).filter((tab) => tab.kind !== 'settings');
-      return searchTabs(query, open, tabs.closedList(window), deps.home);
+      return searchTabs(query, searchable(tabs.snapshot(window)), tabs.closedList(window), deps.home);
     },
     'tabs.reopenClosedTab': ([id], event) => {
       const window = event.sender.id;
       if (!tabs.closedList(window).some((tab) => tab.id === id) || !input.spend(window)) return null;
       return tabs.reopenClosedById(window, id)?.id ?? null;
     },
-    'tabs.move': ([id, position], event) => {
-      if (!tabs.move(id, event.sender.id, position)) resync(event.sender.id);
+    'tabs.move': ([id, position, group], event) => {
+      const moved = group === undefined ? tabs.move(id, event.sender.id, position) : tabs.move(id, event.sender.id, position, group);
+      if (!moved) resync(event.sender.id);
+    },
+    'tabs.groupMove': ([group, position], event) => {
+      if (!tabs.moveGroup(event.sender.id, group, position)) resync(event.sender.id);
+    },
+    'tabs.groupDragStart': ([group, token], event) => {
+      const window = event.sender.id;
+      if (!hasGroup(group, window) || !(input.spendPress(window) || input.spend(window))) return false;
+      if (!drags.start(group, token, window, now(), true)) return false;
+      deps.dragging(true);
+      return true;
     },
     // The page's token for this drag is what a drop claims it by (ADR-022).
     'tabs.dragStart': ([id, token], event) => {
@@ -230,7 +246,11 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
       deps.after(SETTLE_MS, () => {
         if (!drags.settle(drag)) return;
         deps.dragging(false);
-        if (outside && movable(id, window)) tearOff(id, window);
+        if (!outside) return;
+        if (drag.group) {
+          // A group leaves for a window of its own only when the window keeps a tab outside it.
+          if (hasGroup(id, window) && tabs.snapshot(window).tabs.some((tab) => tab.group !== id)) deps.tearOffGroup(id, window);
+        } else if (movable(id, window)) tearOff(id, window);
       });
     },
     'tabs.adopt': ([token, position], event) => {
@@ -238,7 +258,9 @@ export function tabHandlers(deps: TabHandlerDeps): Pick<Handlers, TabChannels> {
       const drag = drags.claim(token, now());
       if (!drag) return null;
       deps.dragging(false);
-      return drag.window !== to && deps.move(drag.id, drag.window, to, position) ? drag.id : null;
+      if (drag.window === to) return null;
+      if (drag.group) return transferGroup({ tabs, move: deps.move }, drag.id, drag.window, to, position);
+      return deps.move(drag.id, drag.window, to, position) ? drag.id : null;
     },
     'tabs.moveTo': async ([id, target], event) => {
       const window = event.sender.id;

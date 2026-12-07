@@ -64,6 +64,14 @@ describe('TabSearch', () => {
     expect(notes!.querySelector('[data-indicator]')).toBeNull();
   });
 
+  it("names an open tab's group on its row (ADR-043)", async () => {
+    stub(async () => ({ ...all, open: [{ ...all.open[0]!, group: 'Specs' }, all.open[1]!] }));
+    await shown();
+    const [readme, plan] = [...document.querySelectorAll('[role="option"]')];
+    expect(readme!.querySelector('.tab-search-group')?.textContent).toBe(', group Specs');
+    expect(plan!.querySelector('.tab-search-group')).toBeNull();
+  });
+
   it('lists the open tabs, then the recently closed ones, with the field focused', async () => {
     stub();
     const { input } = await shown();

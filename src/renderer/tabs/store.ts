@@ -88,6 +88,8 @@ type TabsApi = Pick<
   | 'activated'
   | 'close'
   | 'move'
+  | 'groupMove'
+  | 'groupDragStart'
   | 'reopenClosed'
   | 'reopenClosedTab'
   | 'position'
@@ -125,8 +127,13 @@ export interface TabStore {
   closeOthers(id: string): Promise<void>;
   /** What `close` asks before closing a tab with unsaved changes. */
   setCloseGuard(guard: ((id: string) => Promise<boolean>) | null): void;
-  /** Main owns the order: the new order shows once its snapshot arrives. */
-  move(id: string, position: number): void;
+  /**
+   * Main owns the order: the new order shows once its snapshot arrives. A drop names the group the tab
+   * lands in, or null for none (ADR-043); without it the tab stays in its group.
+   */
+  move(id: string, position: number, group?: string | null): void;
+  /** Moves a whole group to `position`, counted without its own tabs (ADR-043). */
+  moveGroup(group: string, position: number): void;
   /** Pins or unpins the tab; main moves it into or out of the pinned block. */
   pin(id: string, pinned: boolean): void;
   /** Makes a group of these tabs (ADR-043): its id once main made it, or null when main refused. */
@@ -164,7 +171,9 @@ export interface TabStore {
   renderAgain(id: string, view?: 'source'): Promise<void>;
   /** The reader started dragging the tab: another window may take it (ADR-019). */
   dragStarted(id: string, token: string): void;
-  /** The tab this window's latest drag carried, if `token` is that drag's: a drop back here is a reorder. */
+  /** The reader started dragging a group's label: another window may take the whole group (ADR-043). */
+  groupDragStarted(group: string, token: string): void;
+  /** The tab (or group) this window's latest drag carried, if `token` is that drag's: a drop back here is a reorder. */
   draggedHere(token: string): string | null;
   /** The drag ended; `outside`: with the pointer out of the window, where the tab gets a window of its own unless another galeo window takes it. */
   dragEnded(id: string, outside: boolean): void;
@@ -369,8 +378,11 @@ export function createTabStore(api: TabsApi): TabStore {
       }
       store.activate(id);
     },
-    move(id, position) {
-      void api.move(id, position);
+    move(id, position, group) {
+      void (group === undefined ? api.move(id, position) : api.move(id, position, group));
+    },
+    moveGroup(group, position) {
+      void api.groupMove(group, position);
     },
     pin(id, pinned) {
       void api.pin(id, pinned);
@@ -450,6 +462,10 @@ export function createTabStore(api: TabsApi): TabStore {
     dragStarted(id, token) {
       ownDrag = { id, token };
       void api.dragStart(id, token).catch(ignoreFailure);
+    },
+    groupDragStarted(group, token) {
+      ownDrag = { id: group, token };
+      void api.groupDragStart(group, token).catch(ignoreFailure);
     },
     draggedHere(token) {
       return ownDrag?.token === token ? ownDrag.id : null;

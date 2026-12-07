@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TabGroup, TabView } from '../../shared/tabs';
-import { groupColor, groupOfKey, orderIndex, placeInGroup, showInstead, stripItems } from './groups';
+import { dropTarget, groupColor, groupDropPosition, groupOfKey, placeInGroup, showInstead, stripItems } from './groups';
 
 const tab = (id: string, group?: string): TabView => ({ id, path: `/d/${id}.md`, ...(group ? { group } : {}) });
 const api: TabGroup = { id: 'g1', name: 'API docs', color: 'Teal' };
@@ -35,9 +35,30 @@ describe('tab groups in the strip (ADR-043)', () => {
     expect(showInstead([...tabs.slice(0, 3), tab('e', 'g2')], [api, other], 'g1')).toBe('a');
   });
 
-  it("maps a drop before a visible tab to the window's whole order", () => {
-    expect(orderIndex(tabs, ['a', 'd'], 1)).toBe(3);
-    expect(orderIndex(tabs, ['a', 'd'], 2)).toBe(4);
-    expect(orderIndex(tabs, ['a', 'd'], 0)).toBe(0);
+  // The strip as shown: a, the label of g1, b, c, d.
+  const shown = [{ tab: 'a' }, { group: 'g1' }, { tab: 'b' }, { tab: 'c' }, { tab: 'd' }];
+
+  it('joins a group dropped just after its label or between two of its tabs, and no group anywhere else', () => {
+    expect(dropTarget(tabs, shown, 0)).toEqual({ position: 0, group: null });
+    // Before the label is before the group.
+    expect(dropTarget(tabs, shown, 1)).toEqual({ position: 1, group: null });
+    expect(dropTarget(tabs, shown, 2)).toEqual({ position: 1, group: 'g1' });
+    expect(dropTarget(tabs, shown, 3)).toEqual({ position: 2, group: 'g1' });
+    // Just after its last tab is outside it.
+    expect(dropTarget(tabs, shown, 4)).toEqual({ position: 3, group: null });
+    expect(dropTarget(tabs, shown, 5)).toEqual({ position: 4, group: null });
+  });
+
+  it("maps a drop to the window's whole order past a collapsed group's hidden tabs", () => {
+    const collapsed = [{ tab: 'a' }, { group: 'g1' }, { tab: 'd' }];
+    expect(dropTarget(tabs, collapsed, 2)).toEqual({ position: 1, group: 'g1' });
+    expect(dropTarget(tabs, collapsed, 3)).toEqual({ position: 4, group: null });
+  });
+
+  it("places a dragged group by the order counted without its own tabs", () => {
+    expect(groupDropPosition(tabs, shown, 0, 'g1')).toBe(0);
+    expect(groupDropPosition(tabs, shown, 5, 'g1')).toBe(2);
+    // Within itself, it stays where it is.
+    expect(groupDropPosition(tabs, shown, 3, 'g1')).toBe(1);
   });
 });

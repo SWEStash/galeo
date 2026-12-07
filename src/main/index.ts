@@ -35,6 +35,7 @@ import { WarmTabs } from '../core/tabs/lifecycle';
 import { forPage } from '../core/tabs/page';
 import { MemoryPressure } from '../core/tabs/pressure';
 import { folderGroupName } from '../core/tabs/folder-groups';
+import { transferGroup } from '../core/tabs/group-transfer';
 import { TabRegistry, type WindowState } from '../core/tabs/registry';
 import type { OpenRequest, OsShell } from '../core/ports';
 import type { EventName, Events, OtherWindow, ProfileResult, ProfilesState, StartInfo } from '../shared/contracts';
@@ -759,6 +760,15 @@ function start(initialMode: StartupMode): void {
     const window = openMainWindow(profile, { size: { width, height } });
     return moveTab(id, from, window.webContents.id, 0);
   };
+  /** The group gets a window of its own, as a torn-off tab does (ADR-043). */
+  const tearOffGroup = (group: string, from: number) => {
+    const profile = profileOf(from);
+    const source = windowOf(from);
+    if (!profile || !source || profile.discard) return false;
+    const { width, height } = source.getNormalBounds();
+    const window = openMainWindow(profile, { size: { width, height } });
+    return transferGroup({ tabs: documents, move: moveTab }, group, from, window.webContents.id, 0) !== null;
+  };
   /** The galeo windows other than this one, last focused first, by profile and shown file. */
   const otherWindows = async (windowId: number): Promise<OtherWindow[]> => {
     const accents = new Map((await catalog.list()).map((profile) => [profile.id, profile.accent]));
@@ -1070,6 +1080,7 @@ function start(initialMode: StartupMode): void {
           folderGroup: (path) => folderGroupName(fs, path),
           move: moveTab,
           tearOff,
+          tearOffGroup,
           windows: otherWindows,
           focus: (windowId) => windowOf(windowId)?.focus(),
           dragging: broadcastDragging,

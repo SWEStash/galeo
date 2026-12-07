@@ -79,6 +79,16 @@ const press = async (key: string, init: KeyboardEventInit = {}) => {
 };
 
 describe('TabOverview', () => {
+  it("shows a group's cards under its heading, the cards still one grid in tab order (ADR-043)", async () => {
+    const { store, change } = fakeStore('a');
+    await shown(store);
+    change({ tabs: [TABS[0]!, { ...TABS[1]!, group: 'g' }, { ...TABS[2]!, group: 'g' }], groups: [{ id: 'g', name: 'Specs', color: 'Green' }] });
+    expect(cards().map((card) => card.dataset['cardId'])).toEqual(['a', 'b', 'c']);
+    const section = document.querySelector<HTMLElement>('.tab-overview-group')!;
+    expect(section.querySelector('.tab-overview-group-name')?.textContent).toBe('Specs, tab group, 2 tabs');
+    expect([...section.querySelectorAll<HTMLElement>('[data-card-id]')].map((card) => card.dataset['cardId'])).toEqual(['b', 'c']);
+  });
+
   it("shows a card per tab, in tab order, each named with its indicators and position, the shown tab's card focused", async () => {
     const { store } = fakeStore('b', ['b']);
     await shown(store);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TabView } from '../../shared/tabs';
-import { droppedAt, overviewCards } from './overview';
+import { droppedAt, overviewCards, overviewParts } from './overview';
 import type { TabStatus } from './store';
 
 const status = (change: Partial<TabStatus>): TabStatus => ({
@@ -91,5 +91,15 @@ describe('droppedAt', () => {
     expect(droppedAt(ids, 'b', 'c', 'before')).toBeNull();
     expect(droppedAt(ids, 'x', 'a', 'before')).toBeNull();
     expect(droppedAt(ids, 'a', 'x', 'before')).toBeNull();
+  });
+});
+
+describe('overviewParts (ADR-043)', () => {
+  it("puts each group's cards together under its heading, in tab order, and the rest loose", () => {
+    const grouped = [tabs[0]!, { ...tabs[1]!, group: 'g' }, { ...tabs[3]!, group: 'g' }, tabs[2]!];
+    const groups = [{ id: 'g', name: 'Specs', color: 'Blue' }];
+    const cards = overviewCards({ ...view(), tabs: grouped });
+    const parts = overviewParts({ tabs: grouped, groups }, cards);
+    expect(parts.map((part) => (part.kind === 'card' ? part.card.id : `${part.group.name}: ${part.cards.map((card) => card.id).join(' ')}`))).toEqual(['a', 'Specs: b c', 's']);
   });
 });

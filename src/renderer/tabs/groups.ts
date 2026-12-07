@@ -58,8 +58,30 @@ export function showInstead(tabs: readonly TabView[], groups: readonly TabGroup[
   return tabs.slice(last + 1).find(visible)?.id ?? [...tabs.slice(0, Math.max(0, last))].reverse().find(visible)?.id ?? null;
 }
 
-/** Where in the window's whole order a drop before the `visible`-th visible tab lands (hidden tabs and labels left out). */
-export function orderIndex(tabs: readonly TabView[], visibleIds: readonly string[], visible: number): number {
-  if (visible >= visibleIds.length) return tabs.length;
-  return tabs.findIndex((tab) => tab.id === visibleIds[visible]);
+/** One item of the strip as it is on show: a tab or a group's label. */
+export type Shown = { tab: string } | { group: string };
+
+/**
+ * Where a tab dropped before the `slot`-th item on show lands (ADR-043): its place in the window's whole
+ * order (before it leaves its own place), and its group. Just after a group's label or between two of
+ * its tabs is in that group; anywhere else, just before a label included, is in none.
+ */
+export function dropTarget(tabs: readonly TabView[], shown: readonly Shown[], slot: number): { position: number; group: string | null } {
+  const groupOf = (item: Shown | undefined) => (item === undefined ? undefined : 'group' in item ? undefined : tabs.find((tab) => tab.id === item.tab)?.group);
+  const indexOf = (item: Shown | undefined) => {
+    if (item === undefined) return tabs.length;
+    return 'group' in item ? tabs.findIndex((tab) => tab.group === item.group) : tabs.findIndex((tab) => tab.id === item.tab);
+  };
+  const before = shown[slot - 1];
+  const after = shown[slot];
+  if (before && 'group' in before) return { position: indexOf(before), group: before.group };
+  const group = groupOf(before);
+  if (group !== undefined && group === groupOf(after)) return { position: indexOf(after), group };
+  return { position: indexOf(after), group: null };
+}
+
+/** Where a group dragged to before the `slot`-th item on show goes, in the window's order counted without its own tabs. */
+export function groupDropPosition(tabs: readonly TabView[], shown: readonly Shown[], slot: number, group: string): number {
+  const { position } = dropTarget(tabs, shown, slot);
+  return position - tabs.slice(0, position).filter((tab) => tab.group === group).length;
 }

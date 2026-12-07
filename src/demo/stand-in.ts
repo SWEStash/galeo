@@ -8,7 +8,7 @@ import type { TaskRunner } from '../core/ports';
 import { detectFormat } from '../core/formats/registry';
 import { forPage } from '../core/tabs/page';
 import { TabRegistry } from '../core/tabs/registry';
-import { searchTabs } from '../core/tabs/search';
+import { searchable, searchTabs } from '../core/tabs/search';
 import type { Decode } from '../core/text/decode';
 import { buildApi, type Subscribe } from '../shared/contracts/api';
 import type { Channel, EventName, Events, GaleoApi, Requests, Responses, StartInfo } from '../shared/contracts/ipc';
@@ -198,15 +198,18 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
       if (tabs.close(id, WINDOW)) grants.revoke(id, WINDOW);
     },
     'tabs.reopenClosed': () => tabs.reopenClosed(WINDOW)?.id ?? null,
-    'tabs.search': (query) => searchTabs(query, tabs.list(WINDOW).filter((tab) => tab.kind !== 'settings'), tabs.closedList(WINDOW), DEMO_HOME),
+    'tabs.search': (query) => searchTabs(query, searchable(tabs.snapshot(WINDOW)), tabs.closedList(WINDOW), DEMO_HOME),
     'tabs.reopenClosedTab': (id) => tabs.reopenClosedById(WINDOW, id)?.id ?? null,
-    'tabs.move': (id, position) => void tabs.move(id, WINDOW, position),
+    'tabs.move': (id, position, group) => void (group === undefined ? tabs.move(id, WINDOW, position) : tabs.move(id, WINDOW, position, group)),
     'tabs.dragStart': (id) => {
       const tab = tabs.get(id, WINDOW);
       return tab !== undefined && tab.kind !== 'settings';
     },
     'tabs.dragEnd': () => {},
     'tabs.adopt': () => null,
+    'tabs.groupMove': (group, position) => void tabs.moveGroup(WINDOW, group, position),
+    // One window: a group's label drags within it only.
+    'tabs.groupDragStart': () => false,
     'tabs.moveTo': () => {
       say('Moving tabs between windows needs the app.');
       return false;

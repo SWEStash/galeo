@@ -54,6 +54,8 @@ function setup(initial: TabSnapshot) {
     groupCreate: vi.fn(async () => 'g1'),
     groupRename: vi.fn().mockResolvedValue(undefined),
     groupCollapse: vi.fn().mockResolvedValue(undefined),
+    groupMove: vi.fn().mockResolvedValue(undefined),
+    groupDragStart: vi.fn().mockResolvedValue(true),
   };
   const store = createTabStore(api);
   return {
