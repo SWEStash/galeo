@@ -1,0 +1,113 @@
+.\" galeo's man page (#136): how to start galeo. What galeo does is in the user guide.
+.TH GALEO 1 "" "galeo" "User Commands"
+.SH NAME
+galeo, gal \- open plans, notes, logs and data in galeo
+.SH SYNOPSIS
+.BR galeo " | " gal
+.RI [ options ]
+.RB [ \-\- ]
+.RI [ file [: line [: column ]]\ |\  file # heading ]...
+.SH DESCRIPTION
+.B galeo
+is a desktop viewer and editor for Markdown, logs, JSON, CSV, YAML and code.
+It never connects to the network.
+.PP
+The command opens each
+.I file
+in galeo, starting galeo if it isn't running; a running galeo opens them
+in the last window used.
+With no files, it brings that window forward, or opens an empty one.
+.B gal
+is a shorter name for the same command.
+.PP
+A file may end in
+.BI : line
+or
+.BI : line : column
+to open it at that place, or in
+.BI # heading
+to open it at a heading, as a link to it lands
+.RI ( plan.md#next\-steps ).
+A file whose name really ends in
+.I :42
+opens as itself when it exists.
+.SH OPTIONS
+Options go anywhere before
+.BR \-\- ;
+an unknown one is refused.
+.TP
+.B \-\-new\-window
+Open the files in a new window instead of the last one used.
+.TP
+.BI \-\-profile " NAME"
+Open them in that profile's last window, starting the profile if it isn't
+running.
+The profile is created on first use.
+.TP
+.BI \-\-watch " DIR"
+Watch the folder and list what arrives in it.
+.TP
+.B \-\-no\-sandbox
+Start without Chromium's sandbox, for this launch only.
+The window says
+.I Unsandboxed
+for as long as it runs.
+.TP
+.BR \-h ", " \-\-help
+Print a short usage and exit.
+.TP
+.B \-\-version
+Print the version and exit.
+.TP
+.B \-\-
+Everything after it is a file, even when it starts with
+.BR \- .
+.SH FILES
+.TP
+.I ~/.config/galeo/settings.json
+Settings for all profiles;
+.I custom.css
+beside it restyles documents.
+.TP
+.I ~/.config/galeo/profiles/
+Each profile's own settings and custom CSS.
+.TP
+.I ~/.local/state/galeo/
+Sessions and recent files.
+.TP
+.I ~/.cache/galeo/
+Caches.
+.PP
+.BR XDG_CONFIG_HOME ,
+.B XDG_STATE_HOME
+and
+.B XDG_CACHE_HOME
+move these folders.
+.SH EXIT STATUS
+.TP
+.B 0
+galeo ran and was closed, the files went to a running galeo, or
+.B \-\-help
+or
+.B \-\-version
+printed.
+.TP
+.B 2
+The arguments were wrong; the error is on standard error.
+.SH EXAMPLES
+.TP
+.B galeo notes.md plan.md
+Open two files.
+.TP
+.B galeo src/app.ts:42:7
+Open a file at line 42, column 7.
+.TP
+.B galeo \-\-profile acme \-\-new\-window plan.md
+Open a file in a new window of the
+.I acme
+profile.
+.TP
+.B galeo \-\- \-odd\-name.md
+Open a file whose name starts with a hyphen.
+.SH SEE ALSO
+The user guide: https://swestash.github.io/galeo/docs/

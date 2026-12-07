@@ -6,10 +6,12 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { FUSES } from '../packaging/fuses.mjs';
 import { ASSOCIATED_EXTENSIONS, macDocumentTypeProblems, regValue, WINDOWS_COMMAND_MARK, WINDOWS_PROG_ID } from './lib/associations.mjs';
 import { desktopEntryProblems } from './lib/desktop-entry.mjs';
 import { fuseMismatches } from './lib/fuses.mjs';
+import { MAN_PAGES } from './lib/man-pages.mjs';
 import { rpmScriptProblems } from './lib/rpm-scripts.mjs';
 
 const RELEASE = path.resolve(import.meta.dirname, '../release');
@@ -39,6 +41,23 @@ function packagedApp() {
 
 const failures = [];
 const { fuses, entry, resources } = packagedApp();
+
+/**
+ * Problems with the man pages (#136) a package carries: each must be its page in packaging/linux, gzipped.
+ * `read(member)` gives a file of the package's payload, by its installed path, or null.
+ */
+function manPageProblems(read) {
+  return MAN_PAGES.flatMap(({ source, installed }) => {
+    const page = read(`.${installed}`);
+    let text = null;
+    try {
+      text = page && gunzipSync(page);
+    } catch {
+      // Reported below.
+    }
+    return text?.equals(readFileSync(path.resolve(import.meta.dirname, '..', source))) ? [] : [`${installed} is not ${source}, gzipped`];
+  });
+}
 
 // A release bundle must not carry the performance harness hooks (builds made with GALEO_PERF=1).
 const asar = readFileSync(path.join(resources, 'app.asar'));
@@ -93,6 +112,14 @@ if (process.platform === 'linux') {
     const problems = extracted.status === 0 ? desktopEntryProblems(extracted.stdout) : [`not readable (${extracted.stderr.trim()})`];
     if (problems.length) failures.push(...problems.map((problem) => `desktop entry: ${problem}`));
     else console.log('desktop entry: files after --, MIME types, window class, icon, New Window');
+
+    const debMember = (member) => {
+      const result = spawnSync('sh', ['-c', 'dpkg-deb --fsys-tarfile "$1" | tar -xO "$2"', 'sh', path.join(RELEASE, deb), member]);
+      return result.status === 0 ? result.stdout : null;
+    };
+    const manProblems = manPageProblems(debMember);
+    if (manProblems.length) failures.push(...manProblems.map((problem) => `man pages: ${problem}`));
+    else console.log('man pages: galeo.1 and gal.1 in the .deb');
 
     // galeo's own icon, not electron-builder's default: in the hicolor theme, and the one the
     // window and the AppImage launcher use.
@@ -163,6 +190,13 @@ if (process.platform === 'linux') {
     const entryProblems = entry.status === 0 ? desktopEntryProblems(entry.stdout.toString('utf8')) : [`not readable (${entry.stderr.toString().trim()})`];
     if (entryProblems.length) failures.push(...entryProblems.map((problem) => `rpm desktop entry: ${problem}`));
     else console.log('rpm desktop entry: files after --, MIME types, window class, icon, New Window');
+
+    const rpmManProblems = manPageProblems((member) => {
+      const result = payload(member);
+      return result.status === 0 && result.stdout.length ? result.stdout : null;
+    });
+    if (rpmManProblems.length) failures.push(...rpmManProblems.map((problem) => `rpm man pages: ${problem}`));
+    else console.log('rpm man pages: galeo.1 and gal.1');
 
     const icon = readFileSync(path.resolve(import.meta.dirname, '../packaging/icons/png/256x256.png'));
     const themed = payload('./usr/share/icons/hicolor/256x256/apps/galeo.png');
@@ -332,22 +366,28 @@ try {
 // launcher's checks but not the app's, so the app itself must answer.
 const home = mkdtempSync(path.join(tmpdir(), 'galeo-smoke-'));
 try {
-  const result = spawnSync(entry, ['--profile', 'a', '--profile', 'b'], {
-    encoding: 'utf8',
-    timeout: 60_000,
-    env: {
-      ...process.env,
-      XDG_CONFIG_HOME: path.join(home, 'config'),
-      XDG_STATE_HOME: path.join(home, 'state'),
-      XDG_CACHE_HOME: path.join(home, 'cache'),
-    },
-  });
+  const smokeEnv = {
+    ...process.env,
+    XDG_CONFIG_HOME: path.join(home, 'config'),
+    XDG_STATE_HOME: path.join(home, 'state'),
+    XDG_CACHE_HOME: path.join(home, 'cache'),
+  };
+  const result = spawnSync(entry, ['--profile', 'a', '--profile', 'b'], { encoding: 'utf8', timeout: 60_000, env: smokeEnv });
   if (result.status === 2 && result.stderr.includes('galeo: --profile given twice')) {
     const relaunched = result.stderr.includes('setuid_sandbox_host');
     console.log(`smoke: the packaged app parsed its arguments${relaunched ? ' (after the sandbox-unavailable relaunch)' : ''}`);
   } else {
     failures.push(`smoke: expected exit 2 and "--profile given twice", got ${result.status}: ${result.stderr.slice(-500)}`);
   }
+
+  // --help and --version (#136): answered by the packaged app, through the Linux launcher, opening nothing.
+  const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf8'));
+  const ask = (flag) => spawnSync(entry, [flag], { encoding: 'utf8', timeout: 60_000, env: smokeEnv });
+  const help = ask('--help');
+  const shown = ask('--version');
+  if (help.status !== 0 || !help.stdout.startsWith('Usage: galeo ')) failures.push(`help: expected exit 0 and the usage, got ${help.status}: ${help.stdout.slice(0, 200)}${help.stderr.slice(-300)}`);
+  else if (shown.status !== 0 || shown.stdout !== `galeo ${version}\n`) failures.push(`version: expected exit 0 and "galeo ${version}", got ${shown.status}: ${shown.stdout}${shown.stderr.slice(-300)}`);
+  else console.log(`help: --help prints the usage and --version "galeo ${version}"`);
 } finally {
   rmSync(home, { recursive: true, force: true });
 }

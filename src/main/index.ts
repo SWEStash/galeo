@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, Menu, nativeTheme, session, webC
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { parseArgv } from '../core/argv';
+import { launchInfoText } from '../core/usage';
 import { EditGrants } from '../core/documents/edit-grants';
 import { TabSearches } from '../core/documents/find-all';
 import { UnsavedChanges } from '../core/documents/unsaved';
@@ -135,6 +136,14 @@ const parsed = parseArgv(launch.argv, {
   forwarded: false,
   resolve: (cwd, file) => path.resolve(cwd, file),
 });
+
+// `--help` and `--version` print and exit here, before galeo makes a folder, takes the
+// single-instance lock or reaches a running galeo (#136). Standard output to a terminal or a pipe
+// is written at once on Linux and macOS, so exiting straight after loses nothing.
+if (parsed.ok && parsed.args.info) {
+  process.stdout.write(launchInfoText(parsed.args.info, app.getVersion()));
+  process.exit(0);
+}
 
 // Chromium's own data follows the app's directories (ADR-005). This must happen before the
 // single-instance lock, which lives in `userData`.

@@ -4,7 +4,7 @@ import { parseArgv } from './argv';
 const resolve = (cwd: string, file: string) => (file.startsWith('/') ? file : `${cwd}/${file}`);
 const parse = (argv: string[], forwarded = false) => parseArgv(argv, { cwd: '/work', forwarded, resolve });
 
-const defaults = { profile: null, newWindow: false, noSandbox: false, sandboxUnavailable: null, files: [], watch: null };
+const defaults = { profile: null, newWindow: false, noSandbox: false, sandboxUnavailable: null, files: [], watch: null, info: null };
 
 describe('parseArgv', () => {
   it('treats empty argv as a plain launch with no files (focus)', () => {
@@ -173,5 +173,29 @@ describe('parseArgv, from the Windows galeo command', () => {
   it('takes the marker only first and followed by the separator', () => {
     expect(parse(['--galeo-command', 'a.md'])).toEqual({ ok: false, error: 'unknown option: --galeo-command' });
     expect(parse(['--', '--galeo-command', '--', 'a.md'])).toMatchObject({ ok: true, args: { files: ['/work/--galeo-command', '/work/--', '/work/a.md'] } });
+  });
+});
+
+describe('parseArgv --help and --version', () => {
+  it.each([
+    [['--help'], 'help'],
+    [['-h'], 'help'],
+    [['--version'], 'version'],
+    [['--new-window', '--help', 'a.md'], 'help'],
+  ] as const)('reads %j as a request for %s', (argv, info) => {
+    expect(parse([...argv])).toMatchObject({ ok: true, args: { info } });
+  });
+
+  it('answers it before reading on, so an option after it is no error', () => {
+    expect(parse(['--help', '--bogus'])).toMatchObject({ ok: true, args: { info: 'help' } });
+  });
+
+  it('reads it from the Windows galeo command too, anywhere before its separator', () => {
+    expect(parse(['--galeo-command', '--', 'a.md', '--version'])).toMatchObject({ ok: true, args: { info: 'version' } });
+    expect(parse(['--galeo-command', '--', '-h'])).toMatchObject({ ok: true, args: { info: 'help' } });
+  });
+
+  it('treats it after the separator as a file', () => {
+    expect(parse(['--', '--help'])).toMatchObject({ ok: true, args: { info: null, files: ['/work/--help'] } });
   });
 });

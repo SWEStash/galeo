@@ -26,7 +26,12 @@ galeo plan.md#next-steps            # at a heading, as a link to it lands
 | `--new-window` | Opens the files in a new window instead of the last one used |
 | `--profile NAME` | Opens them in that profile's last window, starting the profile if it isn't running; creates the profile on first use ([Profiles](profiles.md)) |
 | `--watch DIR` | Watches the folder and lists what arrives in it ([Watching a folder](watching-a-folder.md)) |
+| `--no-sandbox` | Starts without Chromium's sandbox, for this launch only ([Troubleshooting](troubleshooting.md)) |
+| `-h`, `--help` | Prints a short usage and exits, opening nothing |
+| `--version` | Prints galeo's version and exits |
 | `--` | Everything after it is a file, even when it starts with `-` |
+
+With the `.deb` or the `.rpm`, `man galeo` (or `man gal`) has the same in a terminal.
 
 ## Opening at a place
 
