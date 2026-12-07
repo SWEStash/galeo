@@ -117,7 +117,7 @@ export function TabSearch({
                 <Icon name="search" />
                 <Label className="visually-hidden">Search this window's open and recently closed tabs</Label>
                 {/* The combobox pattern (UX §7): the list below is always shown, so it's always expanded. */}
-                <Input ref={input} role="combobox" aria-expanded className="quick-open-input" placeholder="Search tabs by name or folder" spellCheck={false} />
+                <Input ref={input} role="combobox" aria-expanded className="quick-open-input" placeholder="Search tabs by name, folder or group" spellCheck={false} />
               </TextField>
               <ListBox
                 className="quick-open-list"
@@ -136,7 +136,7 @@ export function TabSearch({
                     <Header className="quick-open-header">{section.title}</Header>
                     <Collection items={section.rows} idScope={section.id}>
                       {(row) => (
-                        <ListBoxItem id={row.key} textValue={`${row.name} ${row.detail}`} className="quick-open-item">
+                        <ListBoxItem id={row.key} textValue={`${row.name} ${row.detail}${row.group ? ` ${row.group}` : ''}`} className="quick-open-item">
                           <span className="quick-open-label">
                             <span className="quick-open-name">
                               {row.name}
@@ -149,6 +149,13 @@ export function TabSearch({
                             </span>
                             <span className="quick-open-detail">
                               <bdi>{row.detail}</bdi>
+                              {row.group && (
+                                // Its group (ADR-043), which the query finds it by too.
+                                <span className="tab-search-group">
+                                  <span className="visually-hidden">, group </span>
+                                  <bdi>{row.group}</bdi>
+                                </span>
+                              )}
                             </span>
                           </span>
                         </ListBoxItem>

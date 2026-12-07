@@ -2500,3 +2500,32 @@ button.quiet:hover:not(:disabled) {
 .group-name-input {
   width: 16rem;
 }
+
+/* A dragged group label fades as a dragged tab does. */
+.tab-group-label[data-dragging] {
+  opacity: 0.5;
+}
+
+/* The tab overview: a group's cards on their own line under its heading, edged in its colour. */
+.tab-overview-group {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--galeo-space-md);
+  padding-inline-start: var(--galeo-space-md);
+  border-inline-start: 3px solid var(--group-color);
+}
+
+.tab-overview-group-name {
+  display: flex;
+  flex: 1 0 100%;
+  gap: var(--galeo-space-xs);
+  align-items: center;
+  font-weight: 600;
+}
+
+/* Tab search: an open tab's group after its folder. */
+.tab-search-group {
+  margin-inline-start: var(--galeo-space-sm);
+  color: var(--galeo-color-text);
+}

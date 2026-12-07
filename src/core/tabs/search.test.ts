@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchTabs } from './search';
+import { searchable, searchTabs } from './search';
 
 const HOME = '/home/me';
 const open = [
@@ -13,6 +13,14 @@ const closed = [
 ];
 
 describe('searchTabs', () => {
+  it("names an open tab's group, and finds a group's tabs by its name (ADR-043)", () => {
+    const grouped = [{ ...open[0]!, group: 'Release notes' }, open[1]!, { ...open[2]!, group: 'Release notes' }];
+    expect(searchTabs('relnotes', grouped, [], HOME).open).toEqual([
+      { id: 't1', name: 'README.md', detail: '~/git/acme', group: 'Release notes' },
+      { id: 't3', name: 'app.log', detail: '/srv/logs', group: 'Release notes' },
+    ]);
+  });
+
   it('lists every tab for an empty query: open ones in tab order, closed ones newest first, with name and folder', () => {
     expect(searchTabs('', open, closed, HOME)).toEqual({
       query: '',
@@ -40,5 +48,24 @@ describe('searchTabs', () => {
   it('lists two tabs of the same file each, by their own ids', () => {
     const twice = [...open, { id: 't4', path: `${HOME}/git/acme/README.md` }];
     expect(searchTabs('readme', twice, [], HOME).open.map((hit) => hit.id).sort()).toEqual(['t1', 't4']);
+  });
+});
+
+describe('searchable', () => {
+  it("takes a window's open tabs but the settings tab, each with its group's name", () => {
+    const snapshot = {
+      revision: 1,
+      active: null,
+      tabs: [
+        { id: 't1', path: '/d/a.md', format: 'markdown' as const, group: 'g' },
+        { id: 's', path: '', format: 'markdown' as const, kind: 'settings' as const },
+        { id: 't2', path: '/d/b.md', format: 'markdown' as const },
+      ],
+      groups: [{ id: 'g', name: 'Specs', color: 'Blue' }],
+    };
+    expect(searchable(snapshot as never)).toEqual([
+      { id: 't1', path: '/d/a.md', group: 'Specs' },
+      { id: 't2', path: '/d/b.md' },
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import type { FormatId } from '../../shared/formats';
+import type { TabGroup } from '../../shared/tabs';
 import { tabLabels } from '../../shared/tab-labels';
 import { FORMAT_NAMES } from '../document/formats';
 import { flagsOf, indicators, type Indicator } from './indicators';
@@ -67,4 +68,20 @@ export function droppedAt(ids: readonly string[], id: string, target: string, wh
   const insertion = where === 'before' ? at : at + 1;
   const to = insertion > from ? insertion - 1 : insertion;
   return to === from ? null : to;
+}
+
+/** The overview's cards in tab order (ADR-043): each group's cards together under its heading, the rest loose. */
+type OverviewPart = { kind: 'card'; card: OverviewCard } | { kind: 'group'; group: TabGroup; cards: OverviewCard[] };
+
+export function overviewParts(view: Pick<TabsView, 'tabs' | 'groups'>, cards: readonly OverviewCard[]): OverviewPart[] {
+  const byId = new Map(view.groups.map((group) => [group.id, group]));
+  const parts: OverviewPart[] = [];
+  view.tabs.forEach((tab, index) => {
+    const group = tab.group === undefined ? undefined : byId.get(tab.group);
+    const last = parts.at(-1);
+    if (!group) parts.push({ kind: 'card', card: cards[index]! });
+    else if (last?.kind === 'group' && last.group.id === group.id) last.cards.push(cards[index]!);
+    else parts.push({ kind: 'group', group, cards: [cards[index]!] });
+  });
+  return parts;
 }

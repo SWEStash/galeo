@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DRAG_MS, TabDrags } from './drags';
 
 describe('TabDrags (ADR-019, ADR-022)', () => {
+  it('says when the drag is of a whole group (ADR-043)', () => {
+    const drags = new TabDrags();
+    drags.start('g1', 'k-g1', 1, 0, true);
+    expect(drags.pending('g1', 1)).toMatchObject({ group: true });
+    expect(drags.claim('k-g1', 0)).toEqual({ id: 'g1', window: 1, group: true });
+  });
+
   it("claims by the drag's token only: a tab's id claims nothing", () => {
     const drags = new TabDrags();
     drags.start('t1', 'k-t1', 1, 0);

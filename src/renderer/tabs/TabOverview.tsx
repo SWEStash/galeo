@@ -1,10 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from 'react';
-import { Dialog, GridList, GridListItem, Modal, ModalOverlay, useDragAndDrop } from 'react-aria-components';
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react';
+import { Dialog, GridList, GridListHeader, GridListItem, GridListSection, Modal, ModalOverlay, useDragAndDrop } from 'react-aria-components';
 import type { Command } from '../../shared/keymap';
 import { useCommands } from '../commands/useCommands';
 import { tabAction } from './commands';
 import { CARD_TYPE } from './drag-types';
-import { droppedAt, overviewCards, type OverviewCard } from './overview';
+import { groupColor } from './groups';
+import { droppedAt, overviewCards, overviewParts, type OverviewCard } from './overview';
 import type { TabStore } from './store';
 import { Icon } from '../ui/icons';
 
@@ -100,8 +101,24 @@ export function TabOverview({ store, onClose, onTabMenu }: { store: OverviewStor
               onTabMenu(id);
             }}
           >
-            <GridList ref={grid} layout="grid" aria-label="Tabs in this window" className="tab-overview-grid" items={cards} onAction={(key) => show(String(key))} dragAndDropHooks={dragAndDropHooks}>
-              {(card) => <Card card={card} onClose={() => store.close(card.id)} />}
+            <GridList ref={grid} layout="grid" aria-label="Tabs in this window" className="tab-overview-grid" onAction={(key) => show(String(key))} dragAndDropHooks={dragAndDropHooks}>
+              {overviewParts(view, cards).map((part) =>
+                part.kind === 'card' ? (
+                  <Card key={part.card.id} card={part.card} onClose={() => store.close(part.card.id)} />
+                ) : (
+                  // A group's cards under its heading (ADR-043).
+                  <GridListSection key={part.group.id} id={`group:${part.group.id}`} className="tab-overview-group" style={{ '--group-color': groupColor(part.group) } as CSSProperties}>
+                    <GridListHeader className="tab-overview-group-name">
+                      <span className="tab-group-dot" aria-hidden="true" />
+                      {part.group.name}
+                      <span className="visually-hidden">{`, tab group, ${part.cards.length === 1 ? '1 tab' : `${part.cards.length} tabs`}`}</span>
+                    </GridListHeader>
+                    {part.cards.map((card) => (
+                      <Card key={card.id} card={card} onClose={() => store.close(card.id)} />
+                    ))}
+                  </GridListSection>
+                ),
+              )}
             </GridList>
           </div>
         </Dialog>

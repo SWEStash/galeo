@@ -6,7 +6,7 @@ import { editors } from '../edit/editors';
 import { Icon } from '../ui/icons';
 import { watchDragExit } from './drag-exit';
 import { fromGaleo, TAB_TYPE } from './drag-types';
-import { groupColor, groupKey, orderIndex, placeInGroup, stripItems } from './groups';
+import { dropTarget, groupColor, groupDropPosition, groupKey, placeInGroup, stripItems, type Shown } from './groups';
 import { flagsOf, indicators, type TabFlags } from './indicators';
 import { markerOf, rowName } from './side-panel';
 import type { TabStatus, TabStore, TabsView } from './store';
@@ -75,14 +75,16 @@ export function TabStrip({
   const labels = tabLabels(view.tabs.map((tab) => tab.path));
   const [caret, setCaret] = useState<{ index: number; offset: number } | null>(null);
 
-  // The caret sits between the tabs on show; where that is in the whole order skips group labels and hidden tabs.
+  // The caret sits between the items on show, tabs and group labels (ADR-043): `index` is that slot, and
+  // `shown` the items, for dropTarget to find the place in the whole order and the group.
   const insertionAt = (at: number) => {
     const list = stripRef.current!;
-    const shown = [...list.querySelectorAll<HTMLElement>('[role="tab"][data-tab-id]')];
-    const tabs = shown.map((tab) => spanOf(tab.getBoundingClientRect(), axis));
+    const elements = [...list.querySelectorAll<HTMLElement>('[role="tab"][data-tab-id], [role="tab"][data-group-id]')];
+    const spans = elements.map((element) => spanOf(element.getBoundingClientRect(), axis));
     const box = list.getBoundingClientRect();
-    const found = axis === 'x' ? insertion(at, { start: box.left, scroll: list.scrollLeft }, tabs) : insertion(at, { start: box.top, scroll: list.scrollTop }, tabs);
-    return { ...found, index: orderIndex(view.tabs, shown.map((tab) => tab.dataset['tabId']!), found.index) };
+    const found = axis === 'x' ? insertion(at, { start: box.left, scroll: list.scrollLeft }, spans) : insertion(at, { start: box.top, scroll: list.scrollTop }, spans);
+    const shown: Shown[] = elements.map((element) => (element.dataset['tabId'] ? { tab: element.dataset['tabId'] } : { group: element.dataset['groupId']! }));
+    return { ...found, shown };
   };
 
   // A drag held near either end of a strip that scrolls moves it that way, a step a frame, and the caret
@@ -142,20 +144,25 @@ export function TabStrip({
       setCaret(null);
       const at = axis === 'x' ? event.x : event.y;
       const item = event.items.filter(isTextDropItem).find((each) => each.types.has(TAB_TYPE));
+      const { index: slot, shown } = insertionAt(at);
+      const target = dropTarget(view.tabs, shown, slot);
       if (!item) {
-        const index = insertionAt(at).index;
-        onFilesDropped?.(index === 0 ? null : view.tabs[index - 1]!.id);
+        onFilesDropped?.(target.position === 0 ? null : view.tabs[target.position - 1]!.id);
         return;
       }
       const token = await item.getText(TAB_TYPE);
       const own = store.draggedHere(token);
+      // One of this window's groups: it moves whole (ADR-043).
+      if (own !== null && view.groups.some((group) => group.id === own)) return store.moveGroup(own, groupDropPosition(view.tabs, shown, slot, own));
       const from = own === null ? -1 : view.tabs.findIndex((tab) => tab.id === own);
-      let to = insertionAt(at).index;
-      // Another window's tab: main hands it over if that window's drag still has this token (ADR-022).
-      if (from < 0) return store.adopt(token, to);
-      const id = view.tabs[from]!.id;
+      // Another window's tab or group: main hands it over if that window's drag still has this token (ADR-022).
+      if (from < 0) return store.adopt(token, target.position);
+      const tab = view.tabs[from]!;
+      let to = target.position;
       if (to > from) to -= 1;
-      if (to !== from) store.move(id, to);
+      // A pinned tab is never in a group: it moves within the pinned block.
+      const group = tab.pinned ? null : target.group;
+      if (to !== from || group !== (tab.group ?? null)) store.move(tab.id, to, group);
     },
   });
 
@@ -170,6 +177,13 @@ export function TabStrip({
     // Main moves the tab's unsaved text: it must have the latest before another window takes it.
     editors.get(id)?.keepNow();
     store.dragStarted(id, token);
+  };
+  const groupDragStarted = (group: string, token: string) => {
+    onMarkerTip?.(null);
+    exit.current?.stop();
+    exit.current = watchDragExit(document);
+    for (const tab of view.tabs) if (tab.group === group) editors.get(tab.id)?.keepNow();
+    store.groupDragStarted(group, token);
   };
   const dragEnded = (id: string) => {
     stopEdgeScroll();
@@ -216,6 +230,8 @@ export function TabStrip({
               layout={layout}
               onMenu={onGroupMenu && (() => onGroupMenu(item.group.id))}
               onRename={onRenameGroup && (() => onRenameGroup(item.group.id))}
+              onDragStart={groupDragStarted}
+              onDragEnd={dragEnded}
             />
           ) : (
             <TabItem
@@ -452,13 +468,28 @@ function GroupLabel({
   layout,
   onMenu,
   onRename,
+  onDragStart,
+  onDragEnd,
 }: {
   group: TabGroup;
   count: number;
   layout: TabLayout;
   onMenu: (() => void) | undefined;
   onRename: (() => void) | undefined;
+  onDragStart: (group: string, token: string) => void;
+  onDragEnd: (group: string) => void;
 }) {
+  // Dragging the label moves the whole group, in the window or to another (ADR-043), as a tab drags.
+  const token = useRef('');
+  const { dragProps, isDragging } = useDrag({
+    getItems: () => [{ [TAB_TYPE]: token.current }],
+    onDragStart: () => {
+      token.current = crypto.randomUUID();
+      onDragStart(group.id, token.current);
+    },
+    onDragEnd: () => onDragEnd(group.id),
+    hasDragButton: true,
+  });
   const expanded = !group.collapsed;
   const tabs = count === 1 ? '1 tab' : `${count} tabs`;
   return (
@@ -469,6 +500,7 @@ function GroupLabel({
       data-group-id={group.id}
       data-layout={layout}
       data-collapsed={group.collapsed || undefined}
+      data-dragging={isDragging || undefined}
       style={{ '--group-color': groupColor(group) } as CSSProperties}
       onDoubleClick={onRename}
       onContextMenu={
@@ -481,12 +513,12 @@ function GroupLabel({
     >
       {layout === 'markers' ? (
         <>
-          <span className="tab-group-marker" aria-hidden="true" title={`${group.name} · ${tabs}`} />
+          <span className="tab-group-marker" aria-hidden="true" title={`${group.name} · ${tabs}`} {...dragProps} />
           <span className="visually-hidden">{`${group.name}, tab group, ${tabs}`}</span>
         </>
       ) : (
         // The colour is never the only cue: the name shows, and a collapsed group its count too.
-        <span className="tab-group-name">
+        <span className="tab-group-name" {...dragProps}>
           <span className="tab-group-dot" aria-hidden="true" />
           <span className="tab-group-text">{group.name}</span>
           <span className="visually-hidden">{`, tab group, ${tabs}`}</span>

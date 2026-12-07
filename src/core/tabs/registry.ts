@@ -404,6 +404,20 @@ export class TabRegistry {
   }
 
   /**
+   * Moves a whole group, its tabs together and in order, to `position` in the window's order counted without
+   * them (ADR-043): a loose place, so just after any group it would fall inside, and never in the pinned block.
+   */
+  moveGroup(window: number, group: string, position: number): boolean {
+    const run = this.runOf(window, group);
+    if (!run) return false;
+    const order = this.orderOf(window);
+    const ids = order.splice(run.start, run.end - run.start);
+    order.splice(this.fit(window, position, false), 0, ...ids);
+    this.changed(window);
+    return true;
+  }
+
+  /**
    * Moves the tab, as it is and under its id, to `position` in another window, shown there (ADR-019).
    * Not a close: the window it left can't reopen it. Never the settings tab. A pinned tab stays pinned.
    */

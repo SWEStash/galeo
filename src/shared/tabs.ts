@@ -92,6 +92,8 @@ export interface TabHit {
   id: string;
   name: string;
   detail: string;
+  /** The open tab's group (ADR-043). */
+  group?: string;
 }
 
 /** Tab search's answer to `query` (UX F16): the window's open tabs, then its recently closed ones. */

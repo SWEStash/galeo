@@ -12,6 +12,8 @@ interface Drag {
   token: string;
   window: number;
   at: number;
+  /** A whole tab group is dragged, `id` naming it (ADR-043). */
+  group?: true;
 }
 
 /** Tokens remembered so none is taken twice; a drag's token is a fresh random one (ADR-022). */
@@ -26,12 +28,12 @@ export class TabDrags {
   private drag: Drag | null = null;
   private readonly used = new Set<string>();
 
-  /** Starts a drag of tab `id` from `window`, claimed by `token`; false for a token taken before. */
-  start(id: string, token: string, window: number, now: number): boolean {
+  /** Starts a drag of tab `id` (or, with `group`, of group `id`) from `window`, claimed by `token`; false for a token taken before. */
+  start(id: string, token: string, window: number, now: number, group = false): boolean {
     if (this.used.has(token)) return false;
     this.used.add(token);
     if (this.used.size > USED_TOKENS) this.used.delete(this.used.values().next().value!);
-    this.drag = { id, token, window, at: now };
+    this.drag = { id, token, window, at: now, ...(group ? { group: true as const } : {}) };
     return true;
   }
 
@@ -39,11 +41,11 @@ export class TabDrags {
    * Takes the drag with `token`: its tab and the window it came from, or null when no live drag has
    * that token, or (given `from`) when another window started it.
    */
-  claim(token: string, now: number, from?: number): { id: string; window: number } | null {
+  claim(token: string, now: number, from?: number): { id: string; window: number; group?: true } | null {
     const drag = this.live(now);
     if (drag?.token !== token || (from !== undefined && drag.window !== from)) return null;
     this.drag = null;
-    return { id: drag.id, window: drag.window };
+    return { id: drag.id, window: drag.window, ...(drag.group ? { group: drag.group } : {}) };
   }
 
   /** The window's drag ended unclaimed; whether it had one going. */

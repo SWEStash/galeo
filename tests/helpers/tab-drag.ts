@@ -31,6 +31,12 @@ export async function dropTab(window: Page, data: string, at: { x: number; y: nu
  * Resolves with the token the drag carries, read from its own dragstart.
  */
 export async function startDragging(window: Page, file: string): Promise<string> {
+  // The part of the tab that starts a drag: all of a tab in the bar, a row's inside in the side panel.
+  return startDraggingFrom(window, window.getByRole('tab', { name: new RegExp(path.basename(file)) }).locator('.tab-grab'));
+}
+
+/** Starts dragging with the mouse from `grab` (a tab's grab, or a group label's name, ADR-043), and holds it; resolves with the drag's token. */
+export async function startDraggingFrom(window: Page, grab: Locator): Promise<string> {
   // What the page writes into the drag, as it writes it: once the drag has started, its data can't be read.
   await window.evaluate((type) => {
     const seen = globalThis as { __galeoDragToken?: string; __galeoDragWatch?: boolean };
@@ -48,8 +54,6 @@ export async function startDragging(window: Page, file: string): Promise<string>
       return (add as (...args: unknown[]) => DataTransferItem | null).call(this, data, format);
     } as typeof DataTransferItemList.prototype.add;
   }, TAB_TYPE);
-  // The part of the tab that starts a drag: all of a tab in the bar, a row's inside in the side panel.
-  const grab = window.getByRole('tab', { name: new RegExp(path.basename(file)) }).locator('.tab-grab');
   const box = (await grab.boundingBox())!;
   await window.mouse.move(box.x + 6, box.y + 3);
   await window.mouse.down();

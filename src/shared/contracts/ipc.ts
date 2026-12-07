@@ -178,6 +178,8 @@ export const CHANNELS = [
   'tabs.dragStart',
   'tabs.dragEnd',
   'tabs.adopt',
+  'tabs.groupMove',
+  'tabs.groupDragStart',
   'tabs.moveTo',
   'tabs.windows',
   'settings.get',
@@ -352,14 +354,21 @@ export interface Requests {
   'tabs.search': [query: string];
   /** Brings back one closed tab of the window, by the id tab search gave it (never a window). Spends real input. */
   'tabs.reopenClosedTab': [id: string];
-  /** Moves a tab to `position` in the window's order. */
-  'tabs.move': [id: string, position: number];
+  /**
+   * Moves a tab to `position` in the window's order. A drop names the group it lands in, or null for none
+   * (ADR-043); without it the tab stays in its group.
+   */
+  'tabs.move': [id: string, position: number, group?: string | null | undefined];
   /** The reader started dragging the tab: another window may take it, once (ADR-019). Spends real input. */
   'tabs.dragStart': [id: string, token: string];
   /** The window's drag ended without a window taking the tab. */
   'tabs.dragEnd': [id: string, outside: boolean];
   /** The tab another window's drag carries was dropped here, at `position`. */
   'tabs.adopt': [token: string, position: number];
+  /** Moves a whole group to `position` in the window's order counted without its tabs (ADR-043). */
+  'tabs.groupMove': [group: string, position: number];
+  /** The reader started dragging a group's label: another window may take the group, once. Spends real input. */
+  'tabs.groupDragStart': [group: string, token: string];
   /** Moves the tab to another window, or to a new one (the palette). Spends real input. */
   'tabs.moveTo': [id: string, target: number | 'new'];
   /** The other windows a tab can move to. Spends real input. */
@@ -496,7 +505,10 @@ export interface Responses {
   'tabs.dragStart': boolean;
   'tabs.dragEnd': void;
   /** The adopted tab's id; null when no live drag carried that tab from another window. */
+  /** The tab now shown: the one handed over, or, for a group, the tab the window shows after it came. */
   'tabs.adopt': string | null;
+  'tabs.groupMove': void;
+  'tabs.groupDragStart': boolean;
   /** False when main refused: not the window's tab, the settings tab, no real input, or no such window. */
   'tabs.moveTo': boolean;
   'tabs.windows': OtherWindow[];

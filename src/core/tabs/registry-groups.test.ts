@@ -204,3 +204,22 @@ describe('grouping by name (ADR-043: Group tabs by folder)', () => {
     expect(order(tabs)).toEqual(['a', 'b']);
   });
 });
+
+describe('moving a whole group (ADR-043)', () => {
+  it('moves its tabs together to a loose place, never into another group or the pinned block', () => {
+    const { tabs, ids } = windowOf('p', 'a', 'b', 'c', 'd', 'e');
+    tabs.setPinned(ids['p']!, 1, true);
+    const g = tabs.createGroup(1, [ids['b']!, ids['c']!], 'G')!;
+    tabs.createGroup(1, [ids['d']!, ids['e']!], 'H');
+    // Order without G: p a d e; position 4 is the end.
+    expect(tabs.moveGroup(1, g, 4)).toBe(true);
+    expect(order(tabs)).toEqual(['p', 'a', 'd:H', 'e:H', 'b:G', 'c:G']);
+    // Position 3 is inside H: it goes just after H.
+    tabs.moveGroup(1, g, 3);
+    expect(order(tabs)).toEqual(['p', 'a', 'd:H', 'e:H', 'b:G', 'c:G']);
+    tabs.moveGroup(1, g, 0);
+    expect(order(tabs)).toEqual(['p', 'b:G', 'c:G', 'a', 'd:H', 'e:H']);
+    expect(tabs.moveGroup(1, 'no-such-group', 0)).toBe(false);
+    expect(tabs.moveGroup(2, g, 0)).toBe(false);
+  });
+});
