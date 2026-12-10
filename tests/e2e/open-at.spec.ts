@@ -20,7 +20,8 @@ function setUp() {
   const odd = path.join(folder, 'notes:3');
   writeFileSync(plan, PLAN);
   writeFileSync(code, CODE);
-  writeFileSync(odd, 'a file named with a colon\n');
+  // NTFS keeps a `:` for streams: `notes:3` would be a stream of `notes`, not a file.
+  if (process.platform !== 'win32') writeFileSync(odd, 'a file named with a colon\n');
   writeFileSync(path.join(folder, 'notes'), 'the other file\n');
   return { home, folder, plan, code, odd };
 }
@@ -77,12 +78,24 @@ test('forwarded to a running galeo, a place moves a tab already open, :LINE:COL 
   }
 });
 
-test('a place works with --new-window, and a file really named "notes:3" opens as itself (#88)', async () => {
-  const { home, plan, odd } = setUp();
-  const { app, window, close } = await launchApp(['--', odd], { home });
+test('a file really named "notes:3" opens as itself (#88)', async () => {
+  test.skip(process.platform === 'win32', 'NTFS reserves ":" in file names');
+  const { home, odd } = setUp();
+  const { window, close } = await launchApp(['--', odd], { home });
   try {
     await expect(window.getByRole('tab', { name: /^notes:3/ })).toBeVisible();
     await expect(shownDocument(window)).toContainText('a file named with a colon');
+  } finally {
+    await close();
+    removeTempHome(home);
+  }
+});
+
+test('a place works with --new-window (#88)', async () => {
+  const { home, plan } = setUp();
+  const { app, window, close } = await launchApp(['--', plan], { home });
+  try {
+    await expect(window.getByRole('tab', { name: /^plan\.md/ })).toBeVisible();
     expect(launchSecond(home, ['--new-window', '--', `${plan}:${lineOfStep(150)}`]).status).toBe(0);
     await expect.poll(() => app.windows().length).toBe(2);
     const second = app.windows().find((page) => page !== window)!;
