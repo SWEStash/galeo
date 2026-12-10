@@ -19,6 +19,15 @@ describe('TabRegistry', () => {
     expect(tabs.placeAt(id, 2, { line: 1 })).toBe(false);
   });
 
+  it('keeps a place from the command line within what a saved session holds (SR-17)', () => {
+    const tabs = new TabRegistry(counterIds());
+    const { id } = tabs.open('/d/a.md', 1);
+    tabs.placeAt(id, 1, { line: 999_999_999 });
+    expect(tabs.snapshot(1).tabs[0]!.position!.line).toBe(100_000_000);
+    tabs.placeAt(id, 1, { anchor: 'a'.repeat(8193) });
+    expect(tabs.snapshot(1).tabs[0]!.anchor ?? null).toBeNull();
+  });
+
   it('lists every file its tabs hold, history and reopenable closed tabs included (ADR-040)', () => {
     const tabs = new TabRegistry(counterIds());
     const a = tabs.open('/d/a.md', 1);

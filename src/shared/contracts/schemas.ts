@@ -4,6 +4,7 @@ import { TAB_PANEL_MAX, TAB_PANEL_MIN, type SettingsOverrides } from '../setting
 import { CHOSEN_ENCODINGS, type AnyChannel, type Requests } from './ipc';
 import { READ_MAX_BYTES } from '../documents';
 import { SPLIT_MAX_RATIO, SPLIT_MIN_RATIO } from '../formats';
+import { PLACE_LINE_MAX } from '../tabs';
 import { NOTE_QUOTE_MAX, NOTE_TEXT_MAX, NOTES_MAX, type Note } from '../notes';
 
 /**
@@ -18,7 +19,7 @@ const version = z.string().min(1).max(128);
 
 /** Where a tab is scrolled (ADR-002); also stored in sessions. */
 export const scrollAnchor = z.strictObject({
-  line: z.int().min(1).max(100_000_000),
+  line: z.int().min(1).max(PLACE_LINE_MAX),
   offset: z.number().min(-1e7).max(1e7),
   heading: z.string().min(1).max(256).nullable(),
   fraction: z.number().min(0).max(1),

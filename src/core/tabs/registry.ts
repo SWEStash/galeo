@@ -1,6 +1,6 @@
 import type { DocumentRecord } from '../../shared/documents';
 import { ACCENTS } from '../../shared/accents';
-import { GROUP_NAME_MAX, type Place, type ReaderWidth, type ScrollAnchor, type TabGroup, type TabSnapshot, type TabView, type TabViewState } from '../../shared/tabs';
+import { ANCHOR_MAX, GROUP_NAME_MAX, PLACE_LINE_MAX, type Place, type ReaderWidth, type ScrollAnchor, type TabGroup, type TabSnapshot, type TabView, type TabViewState } from '../../shared/tabs';
 import type { WhatwgEncoding } from '../text/decode';
 import { clamp } from '../../shared/math';
 
@@ -485,10 +485,12 @@ export class TabRegistry {
     const record = this.owned(id, window);
     if (!record) return false;
     const entry = record.entries[record.index]!;
+    // Within what a saved session holds (SR-17): a session past them would fail to load.
     if ('anchor' in place) {
+      if (place.anchor.length > ANCHOR_MAX) return true;
       entry.anchor = place.anchor;
       delete entry.position;
-    } else entry.position = { line: place.line, offset: 0, heading: null, fraction: 0 };
+    } else entry.position = { line: Math.min(place.line, PLACE_LINE_MAX), offset: 0, heading: null, fraction: 0 };
     return true;
   }
 
