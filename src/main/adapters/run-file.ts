@@ -7,12 +7,14 @@ export type RunFile = (file: string, args: readonly string[], options: { timeout
 
 /**
  * Where `name` is on `PATH`, looking only in absolute entries: an empty or relative one (`.`, `bin`)
- * would run whatever program of that name sits in the folder galeo was started from.
+ * would run whatever program of that name sits in the folder galeo was started from. On Windows it
+ * is `name.exe`: a `.cmd` or `.bat` would need a shell to run.
  */
-export function findProgram(name: string, pathVariable = process.env['PATH'] ?? ''): string | null {
+export function findProgram(name: string, pathVariable = process.env['PATH'] ?? '', platform = process.platform): string | null {
+  const program = platform === 'win32' ? `${name}.exe` : name;
   for (const dir of pathVariable.split(path.delimiter)) {
     if (!path.isAbsolute(dir)) continue;
-    const file = path.join(dir, name);
+    const file = path.join(dir, program);
     try {
       accessSync(file, constants.X_OK);
       if (statSync(file).isFile()) return file;

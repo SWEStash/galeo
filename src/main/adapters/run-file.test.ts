@@ -33,6 +33,14 @@ describe.skipIf(process.platform === 'win32')('finding a program', () => {
     }
   });
 
+  it('finds a Windows program by its .exe name, never a script needing a shell (#89)', () => {
+    const real = program('git.exe', 'real');
+    const scripts = program('git.cmd', 'script');
+    expect(findProgram('git', [scripts, real].join(path.delimiter), 'win32')).toBe(path.join(real, 'git.exe'));
+    expect(findProgram('git', scripts, 'win32')).toBeNull();
+    expect(findProgram('git', real, 'linux')).toBeNull();
+  });
+
   it('skips a file that is there but not executable', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'galeo-run-'));
     dirs.push(dir);
