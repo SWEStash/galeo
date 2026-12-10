@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { isTextDropItem, Tab, TabList, useDrag, useDrop } from 'react-aria-components';
 import type { TabGroup, TabView } from '../../shared/tabs';
 import { tabLabels } from '../../shared/tab-labels';
@@ -34,6 +34,28 @@ export interface MarkerTip {
   /** The marker's middle, from the viewport's top. */
   top: number;
 }
+
+
+/**
+ * The group a drop at the caret would join, lit while one of this window's own tabs is dragged over the
+ * strip (ADR-043). Out here, not in the strip's state: React Aria draws the tabs from a hidden copy of it.
+ */
+const litGroup = (() => {
+  let group: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => group,
+    set: (next: string | null) => {
+      if (next === group) return;
+      group = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+})();
 
 /**
  * The window's tabs as an ARIA tablist, and the drop target around them: tabs dragged here move to
@@ -74,6 +96,8 @@ export function TabStrip({
   const axis: Axis = layout === 'bar' ? 'x' : 'y';
   const labels = tabLabels(view.tabs.map((tab) => tab.path));
   const [caret, setCaret] = useState<{ index: number; offset: number } | null>(null);
+  const dropGroup = useSyncExternalStore(litGroup.subscribe, litGroup.get);
+  const setDropGroup = litGroup.set;
 
   // The caret sits between the items on show, tabs and group labels (ADR-043): `index` is that slot, and
   // `shown` the items, for dropTarget to find the place in the whole order and the group.
@@ -84,7 +108,17 @@ export function TabStrip({
     const box = list.getBoundingClientRect();
     const found = axis === 'x' ? insertion(at, { start: box.left, scroll: list.scrollLeft }, spans) : insertion(at, { start: box.top, scroll: list.scrollTop }, spans);
     const shown: Shown[] = elements.map((element) => (element.dataset['tabId'] ? { tab: element.dataset['tabId'] } : { group: element.dataset['groupId']! }));
-    return { ...found, shown };
+    // Still over the item before the slot: at a group's end, the drop joins that group.
+    const before = spans[found.index - 1];
+    const overBefore = before !== undefined && (axis === 'x' ? box.left : box.top) + at < before.end;
+    return { ...found, shown, overBefore };
+  };
+  const showDropAt = (at: number) => {
+    const found = insertionAt(at);
+    setCaret(found);
+    // Only one of this window's own tabs, not pinned, joins a group on a drop.
+    const tab = view.tabs.find((each) => each.id === store.held());
+    setDropGroup(tab && !tab.pinned ? dropTarget(view.tabs, found.shown, found.index, found.overBefore).group : null);
   };
 
   // A drag held near either end of a strip that scrolls moves it that way, a step a frame, and the caret
@@ -113,7 +147,7 @@ export function TabStrip({
     if (step === 0) return stopEdgeScroll();
     if (axis === 'x') list.scrollLeft += step;
     else list.scrollTop += step;
-    setCaret(insertionAt(state.at));
+    showDropAt(state.at);
     state.frame = requestAnimationFrame(edgeStep);
   };
   const dragAt = (at: number) => {
@@ -132,20 +166,22 @@ export function TabStrip({
     onDropEnter: (event) => dragAt(axis === 'x' ? event.x : event.y),
     onDropMove: (event) => {
       const at = axis === 'x' ? event.x : event.y;
-      setCaret(insertionAt(at));
+      showDropAt(at);
       dragAt(at);
     },
     onDropExit: () => {
       stopEdgeScroll();
       setCaret(null);
+      setDropGroup(null);
     },
     onDrop: async (event) => {
       stopEdgeScroll();
       setCaret(null);
+      setDropGroup(null);
       const at = axis === 'x' ? event.x : event.y;
       const item = event.items.filter(isTextDropItem).find((each) => each.types.has(TAB_TYPE));
-      const { index: slot, shown } = insertionAt(at);
-      const target = dropTarget(view.tabs, shown, slot);
+      const { index: slot, shown, overBefore } = insertionAt(at);
+      const target = dropTarget(view.tabs, shown, slot, overBefore);
       if (!item) {
         onFilesDropped?.(target.position === 0 ? null : view.tabs[target.position - 1]!.id);
         return;
@@ -186,6 +222,7 @@ export function TabStrip({
     store.groupDragStarted(group, token);
   };
   const dragEnded = (id: string) => {
+    setDropGroup(null);
     stopEdgeScroll();
     const outside = exit.current?.outside() ?? false;
     exit.current?.stop();
@@ -228,6 +265,7 @@ export function TabStrip({
               group={item.group}
               count={item.count}
               layout={layout}
+              dropTarget={dropGroup === item.group.id}
               onMenu={onGroupMenu && (() => onGroupMenu(item.group.id))}
               onRename={onRenameGroup && (() => onRenameGroup(item.group.id))}
               onDragStart={groupDragStarted}
@@ -238,6 +276,7 @@ export function TabStrip({
               tab={item.tab}
               label={layout === 'bar' ? (item.tab.kind === 'settings' ? 'Settings' : labels[item.index]!) : rowName(item.tab)}
               inGroup={placeInGroup(view.tabs, view.groups, item.tab.id)}
+              dropTarget={dropGroup !== null && item.tab.group === dropGroup}
               layout={layout}
               status={view.statuses.get(item.id)}
               hibernated={!view.rendered.has(item.id)}
@@ -261,6 +300,7 @@ function TabItem({
   tab,
   label,
   inGroup,
+  dropTarget: lit,
   layout,
   status,
   hibernated,
@@ -275,6 +315,8 @@ function TabItem({
   label: string;
   /** Its group and place in it (ADR-043): a colour edge, and "group API docs, 1 of 2" after its name. */
   inGroup: { group: TabGroup; at: number; of: number } | null;
+  /** In the group a drop at the caret would join: lit. */
+  dropTarget: boolean;
   layout: TabLayout;
   status: TabStatus | undefined;
   hibernated: boolean;
@@ -355,6 +397,7 @@ function TabItem({
       data-tab-id={tab.id}
       data-layout={layout}
       data-dragging={isDragging || undefined}
+      data-drop-target={lit || undefined}
       data-hibernated={hibernated || undefined}
       data-missing={status?.state === 'missing' || undefined}
       {...(inGroup ? { 'data-group': inGroup.group.id, style: { '--group-color': groupColor(inGroup.group) } as CSSProperties } : {})}
@@ -466,6 +509,7 @@ function GroupLabel({
   group,
   count,
   layout,
+  dropTarget: lit,
   onMenu,
   onRename,
   onDragStart,
@@ -474,6 +518,8 @@ function GroupLabel({
   group: TabGroup;
   count: number;
   layout: TabLayout;
+  /** The group a drop at the caret would join: lit. */
+  dropTarget: boolean;
   onMenu: (() => void) | undefined;
   onRename: (() => void) | undefined;
   onDragStart: (group: string, token: string) => void;
@@ -501,6 +547,7 @@ function GroupLabel({
       data-layout={layout}
       data-collapsed={group.collapsed || undefined}
       data-dragging={isDragging || undefined}
+      data-drop-target={lit || undefined}
       style={{ '--group-color': groupColor(group) } as CSSProperties}
       onDoubleClick={onRename}
       onContextMenu={

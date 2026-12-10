@@ -554,6 +554,18 @@ describe('createTabStore', () => {
       expect(api.dragEnd).toHaveBeenCalledWith('a', true);
     });
 
+    it('knows which of its tabs is being dragged until the drag ends; a group drag holds no tab (ADR-043)', async () => {
+      const { store } = setup(snapshot(1, ['a', 'b'], 'a'));
+      await store.start();
+      expect(store.held()).toBeNull();
+      store.dragStarted('a', 'token-1');
+      expect(store.held()).toBe('a');
+      store.dragEnded('a', false);
+      expect(store.held()).toBeNull();
+      store.groupDragStarted('g1', 'token-2');
+      expect(store.held()).toBeNull();
+    });
+
     it("takes a tab dropped from another window by the drag's token, and shows the tab main names once it arrives", async () => {
       const { store, api, push } = setup(snapshot(1, ['a', 'b'], 'a'));
       await store.start();

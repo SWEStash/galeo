@@ -2408,6 +2408,19 @@ button.quiet:hover:not(:disabled) {
   outline: var(--galeo-focus-ring);
   outline-offset: -1px;
 }
+/* While a tab is dragged, the group a drop at the caret would join is tinted with its colour (ADR-043):
+   none lit, the tab lands outside every group. A layer over the background, so the shown tab tints too. */
+.tab[data-drop-target],
+.tab-group-label[data-drop-target] {
+  background-image: linear-gradient(color-mix(in srgb, var(--group-color) 28%, transparent), color-mix(in srgb, var(--group-color) 28%, transparent)); /* literal: a tint of each group's own colour, which no token holds */
+}
+@media (forced-colors: active) {
+  .tab[data-drop-target],
+  .tab-group-label[data-drop-target] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 .tab-group-name {
   display: flex;
   gap: var(--galeo-space-xs);

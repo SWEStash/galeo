@@ -52,8 +52,10 @@ docs`), or `acme` for a file at the repository's top, and a group already of tha
 Files outside a repository, pinned tabs and tabs already in a group stay as they are. The groups it makes
 are ordinary groups; nothing regroups later.
 
-Dragging works with groups too. A tab dropped just after a group's label, or between two of its tabs,
-joins the group; dropped anywhere else, just before a label included, it leaves its group. Drag a
+Dragging works with groups too. While you drag a tab, the group it would join is tinted in its colour:
+a tab dropped just after a group's label, between two of its tabs, or over the second half of its last
+tab joins the group. With nothing tinted, just before a label or past a group's last tab, it lands
+outside every group. Drag a
 group's label to move the whole group, within the window or onto another window, where it keeps its
 name, colour and collapsed state; dropped outside every galeo window, it gets a window of its own. A
 single tab moved to another window leaves its group. The tab overview shows each group's cards under its
