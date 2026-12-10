@@ -265,6 +265,21 @@ describe('watchHandlers (ADR-034)', () => {
     expect(last()!.entries.find((entry) => entry.name === 'plan.md')!.tasks).toEqual({ done: 2, total: 2 });
   });
 
+  it('counts nothing in an entry swapped for a link out of the folder (SR-12, ADR-042)', async () => {
+    const { handlers, input, last, settle, fs, watcher, clock } = setup();
+    input.received(1);
+    await handlers['watch.choose']([], from(1));
+    fs.write('/home/me/secret.md', '- [x] one\n- [ ] two\n');
+    // Listed while inside; swapped before its facts are read.
+    fs.write('/home/me/reports/todo.md', 'x');
+    watcher.emitFolder('/home/me/reports', { kind: 'entry', name: 'todo.md' });
+    clock.advance(300);
+    await flush();
+    fs.symlink('/home/me/reports/todo.md', '/home/me/secret.md');
+    await settle();
+    expect(last()!.entries.find((entry) => entry.name === 'todo.md')).toMatchObject({ tasks: null, unread: false });
+  });
+
   it('marks an opened entry changed since read until the reader sees its text, and opens those at their first change', async () => {
     const { handlers, input, arrive, last, seen, watches, tabs, placed, settle } = setup();
     input.received(1);
