@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp } from '../helpers/launch';
 import { pressInMain } from '../helpers/keys';
-import { dropTab, startDraggingFrom } from '../helpers/tab-drag';
+import { dragOverStrip, dropTab, endDrag, startDraggingFrom } from '../helpers/tab-drag';
 
 // Tab groups across drags, windows, the tab overview and tab search (ADR-043, UX F22).
 const docs = path.resolve(import.meta.dirname, '../fixtures/docs');
@@ -45,7 +45,7 @@ async function drag(from: ReturnType<Page['locator']>, to: ReturnType<Page['loca
 }
 
 for (const side of [false, true]) {
-  test(`${side ? 'side panel' : 'bar'}: a tab dropped between two of a group's tabs or just after its label joins it, anywhere else leaves it; a label drags its group`, async () => {
+  test(`${side ? 'side panel' : 'bar'}: a tab dropped just after a group's label, between two of its tabs or over its last one joins it, anywhere else leaves it; a label drags its group`, async () => {
     const { window, close } = await launchApp(['--', basic, gfm, math, front]);
     try {
       await expect(window.getByRole('tab')).toHaveCount(4);
@@ -57,28 +57,66 @@ for (const side of [false, true]) {
       await expect.poll(() => order(window)).toEqual(['basic.md', 'gfm.md:G', 'math.md:G', 'frontmatter.md']);
       const grab = (name: string) => tab(window, name).locator('.tab-grab');
 
-      // Between gfm and math: joins G.
-      await drag(grab('frontmatter.md'), tab(window, 'math.md'), 0.25, side);
-      await expect.poll(() => order(window)).toEqual(['basic.md', 'gfm.md:G', 'frontmatter.md:G', 'math.md:G']);
+      // Over the group's last tab, past its middle: joins G at its end.
+      await drag(grab('basic.md'), tab(window, 'math.md'), 0.75, side);
+      await expect.poll(() => order(window)).toEqual(['gfm.md:G', 'math.md:G', 'basic.md:G', 'frontmatter.md']);
+      // Past its last tab, over the next one: leaves G, after it.
+      await drag(grab('gfm.md'), tab(window, 'frontmatter.md'), 0.25, side);
+      await expect.poll(() => order(window)).toEqual(['math.md:G', 'basic.md:G', 'gfm.md', 'frontmatter.md']);
+      // Between two of its tabs: joins G.
+      await drag(grab('frontmatter.md'), tab(window, 'basic.md'), 0.25, side);
+      await expect.poll(() => order(window)).toEqual(['math.md:G', 'frontmatter.md:G', 'basic.md:G', 'gfm.md']);
       // Just after the label, before its first tab: joins G at its start.
-      await drag(grab('basic.md'), tab(window, 'gfm.md'), 0.25, side);
-      await expect.poll(() => order(window)).toEqual(['basic.md:G', 'gfm.md:G', 'frontmatter.md:G', 'math.md:G']);
+      await drag(grab('gfm.md'), tab(window, 'math.md'), 0.25, side);
+      await expect.poll(() => order(window)).toEqual(['gfm.md:G', 'math.md:G', 'frontmatter.md:G', 'basic.md:G']);
       // Just before the label: leaves G, before it.
-      await drag(grab('math.md'), label(window, 'G'), 0.25, side);
-      await expect.poll(() => order(window)).toEqual(['math.md', 'basic.md:G', 'gfm.md:G', 'frontmatter.md:G']);
-      // Past the group's last tab: leaves G, after it.
-      await drag(grab('gfm.md'), tab(window, 'frontmatter.md'), 0.75, side);
-      await expect.poll(() => order(window)).toEqual(['math.md', 'basic.md:G', 'frontmatter.md:G', 'gfm.md']);
+      await drag(grab('basic.md'), label(window, 'G'), 0.25, side);
+      await expect.poll(() => order(window)).toEqual(['basic.md', 'gfm.md:G', 'math.md:G', 'frontmatter.md:G']);
 
-      // The label drags the whole group, here to the end.
-      await drag(label(window, 'G').locator('.tab-group-name'), tab(window, 'gfm.md'), 0.75, side);
-      await expect.poll(() => order(window)).toEqual(['math.md', 'gfm.md', 'basic.md:G', 'frontmatter.md:G']);
+      // The label drags the whole group, here to the start.
+      await drag(label(window, 'G').locator('.tab-group-name'), tab(window, 'basic.md'), 0.25, side);
+      await expect.poll(() => order(window)).toEqual(['gfm.md:G', 'math.md:G', 'frontmatter.md:G', 'basic.md']);
       await expect(window.getByTestId('tab-caret')).toHaveCount(0);
     } finally {
       await close();
     }
   });
 }
+
+test('while a tab is dragged, the group a drop there would join is lit, and nothing is lit where it lands outside', async () => {
+  const { window, close } = await launchApp(['--', basic, gfm, math, front]);
+  try {
+    await expect(window.getByRole('tab')).toHaveCount(4);
+    await group(window, [gfm, math], 'G');
+    await expect.poll(() => order(window)).toEqual(['basic.md', 'gfm.md:G', 'math.md:G', 'frontmatter.md']);
+    const lit = window.locator('[data-drop-target]');
+    const strip = window.locator('.tab-strip');
+    // The window's own drag of basic.md starts, by page script: a native drag would keep sending its
+    // own dragover events from where the pointer really is.
+    await tab(window, 'basic.md')
+      .locator('.tab-grab')
+      .evaluate((grab) => grab.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
+    const over = async (name: string, along: number) => {
+      const [box, start] = await Promise.all([tab(window, name).boundingBox(), strip.boundingBox()]);
+      await dragOverStrip(strip, 'dragover', box!.x - start!.x + box!.width * along);
+    };
+    // Over the group's last tab: the label and both its tabs are lit.
+    await over('math.md', 0.75);
+    await expect(lit).toHaveCount(3);
+    await expect(label(window, 'G')).toHaveAttribute('data-drop-target', 'true');
+    // Over the loose tab after it: nothing is.
+    await over('frontmatter.md', 0.25);
+    await expect(lit).toHaveCount(0);
+    // Between two of its tabs, it is again; leaving the strip puts it out.
+    await over('math.md', 0.25);
+    await expect(lit).toHaveCount(3);
+    await dragOverStrip(strip, 'dragleave', 0);
+    await expect(lit).toHaveCount(0);
+    await endDrag(window, 'basic.md', 'move');
+  } finally {
+    await close();
+  }
+});
 
 test("a group's label dragged to another window moves the group whole; a single tab moved there leaves its group", async () => {
   const { app, window, close } = await launchApp(['--', basic, gfm, math, front]);

@@ -175,6 +175,8 @@ export interface TabStore {
   groupDragStarted(group: string, token: string): void;
   /** The tab (or group) this window's latest drag carried, if `token` is that drag's: a drop back here is a reorder. */
   draggedHere(token: string): string | null;
+  /** The tab this window is dragging, while the drag lasts (not a group's): one dropped in a group joins it. */
+  held(): string | null;
   /** The drag ended; `outside`: with the pointer out of the window, where the tab gets a window of its own unless another galeo window takes it. */
   dragEnded(id: string, outside: boolean): void;
   /** Another window's tab was dropped here, at `position`: shown once main's snapshot brings it. */
@@ -219,6 +221,8 @@ export function createTabStore(api: TabsApi): TabStore {
   };
   // This window's latest tab drag, kept past its end: the drop back here comes after it (ADR-022).
   let ownDrag: { id: string; token: string } | null = null;
+  // The tab dragged now; kept here, not in a strip, since React Aria renders the tab list twice.
+  let holding: string | null = null;
   /** Activations reported to main that it hasn't answered yet; until then its snapshots may predate them. */
   let reporting = 0;
   const listeners = new Set<() => void>();
@@ -461,16 +465,22 @@ export function createTabStore(api: TabsApi): TabStore {
     },
     dragStarted(id, token) {
       ownDrag = { id, token };
+      holding = id;
       void api.dragStart(id, token).catch(ignoreFailure);
     },
     groupDragStarted(group, token) {
       ownDrag = { id: group, token };
+      holding = null;
       void api.groupDragStart(group, token).catch(ignoreFailure);
     },
     draggedHere(token) {
       return ownDrag?.token === token ? ownDrag.id : null;
     },
+    held() {
+      return holding;
+    },
     dragEnded(id, outside) {
+      holding = null;
       void api.dragEnd(id, outside).catch(ignoreFailure);
     },
     // Main names the tab it handed over (ADR-022); its snapshot may come first.

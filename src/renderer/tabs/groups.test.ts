@@ -49,6 +49,18 @@ describe('tab groups in the strip (ADR-043)', () => {
     expect(dropTarget(tabs, shown, 5)).toEqual({ position: 4, group: null });
   });
 
+  it("joins a group at its end while the pointer is still over its last tab, and not past it", () => {
+    expect(dropTarget(tabs, shown, 4, true)).toEqual({ position: 3, group: 'g1' });
+    expect(dropTarget(tabs, shown, 4, false)).toEqual({ position: 3, group: null });
+    // A group that ends the window: after its last tab, still in it.
+    const last = [tab('a'), tab('b', 'g1'), tab('c', 'g1')];
+    const lastShown = [{ tab: 'a' }, { group: 'g1' }, { tab: 'b' }, { tab: 'c' }];
+    expect(dropTarget(last, lastShown, 4, true)).toEqual({ position: 3, group: 'g1' });
+    // Over a loose tab, nothing changes: the slot before it is loose.
+    expect(dropTarget(tabs, shown, 1, true)).toEqual({ position: 1, group: null });
+    expect(dropTarget(tabs, shown, 5, true)).toEqual({ position: 4, group: null });
+  });
+
   it("maps a drop to the window's whole order past a collapsed group's hidden tabs", () => {
     const collapsed = [{ tab: 'a' }, { group: 'g1' }, { tab: 'd' }];
     expect(dropTarget(tabs, collapsed, 2)).toEqual({ position: 1, group: 'g1' });

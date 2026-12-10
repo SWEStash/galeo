@@ -63,10 +63,11 @@ export type Shown = { tab: string } | { group: string };
 
 /**
  * Where a tab dropped before the `slot`-th item on show lands (ADR-043): its place in the window's whole
- * order (before it leaves its own place), and its group. Just after a group's label or between two of
- * its tabs is in that group; anywhere else, just before a label included, is in none.
+ * order (before it leaves its own place), and its group. Just after a group's label, between two of
+ * its tabs, or just after its last tab with the pointer still over it (`overBefore`) is in that group;
+ * anywhere else, just before a label included, is in none.
  */
-export function dropTarget(tabs: readonly TabView[], shown: readonly Shown[], slot: number): { position: number; group: string | null } {
+export function dropTarget(tabs: readonly TabView[], shown: readonly Shown[], slot: number, overBefore = false): { position: number; group: string | null } {
   const groupOf = (item: Shown | undefined) => (item === undefined ? undefined : 'group' in item ? undefined : tabs.find((tab) => tab.id === item.tab)?.group);
   const indexOf = (item: Shown | undefined) => {
     if (item === undefined) return tabs.length;
@@ -76,7 +77,8 @@ export function dropTarget(tabs: readonly TabView[], shown: readonly Shown[], sl
   const after = shown[slot];
   if (before && 'group' in before) return { position: indexOf(before), group: before.group };
   const group = groupOf(before);
-  if (group !== undefined && group === groupOf(after)) return { position: indexOf(after), group };
+  // Between two of its tabs, or just after its last one with the pointer still over that tab.
+  if (group !== undefined && (group === groupOf(after) || overBefore)) return { position: indexOf(after), group };
   return { position: indexOf(after), group: null };
 }
 

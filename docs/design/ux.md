@@ -593,8 +593,10 @@ them consistent: [ADR-043](../decisions/ADR-043-tab-groups.md).
   their bottom edge; the tabs keep their look otherwise. **In the side panel** (F18) a group is a
   header row (colour, name, count, ▾) with its rows indented under a colour line; collapsed to
   markers, the colour line runs beside its markers.
-- **Dragging** a tab between two tabs of a group, or just after its label, adds it to the group;
-  anywhere else, it leaves its group. Dragging a group's label moves the whole group, in the window
+- **Dragging** a tab between two tabs of a group, just after its label, or over the second half of
+  its last tab adds it to the group; anywhere else, it leaves its group. While one of the window's own
+  tabs is dragged, the group a drop at the caret would join is tinted in its colour (label and tabs;
+  an outline in forced colours), so the ends of a group show which side a drop falls on. Dragging a group's label moves the whole group, in the window
   or to another one (F15); a single tab moved to another window leaves its group.
 - **Collapsing** hides a group's tabs from the bar or the list; it doesn't hibernate them. Showing a
   hidden tab (Ctrl+Tab, Ctrl+1–9, search, a link) expands its group, and the shown tab never hides:
