@@ -382,7 +382,11 @@ try {
 
   // --help and --version (#136): answered by the packaged app, through the Linux launcher, opening nothing.
   const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf8'));
-  const ask = (flag) => spawnSync(entry, [flag], { encoding: 'utf8', timeout: 60_000, env: smokeEnv });
+  // The packaged Windows app's standard output starts with a blank line (`\r\n`) before galeo writes.
+  const ask = (flag) => {
+    const result = spawnSync(entry, [flag], { encoding: 'utf8', timeout: 60_000, env: smokeEnv });
+    return { ...result, stdout: result.stdout.replace(/^\r?\n/, '') };
+  };
   const help = ask('--help');
   const shown = ask('--version');
   if (help.status !== 0 || !help.stdout.startsWith('Usage: galeo ')) failures.push(`help: expected exit 0 and the usage, got ${help.status}: ${help.stdout.slice(0, 200)}${help.stderr.slice(-300)}`);
