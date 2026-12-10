@@ -53,7 +53,7 @@ Registry data as of 2026-09-25: latest version, licence, last publish, weekly do
 | Package | Version | Licence | Last publish | Weekly dl | Role / notes |
 |---|---|---|---|---|---|
 | `react`, `react-dom` | 19.3.x | MIT | 2026-09-23 | 169 M | Chrome UI (ADR-006) |
-| `react-aria-components` | 1.22.x | Apache-2.0 | 2026-09-25 | 4.2 M | Accessible tabs, drag and drop, combobox, dialogs, menus (Adobe). Apache-2.0 NOTICE shipped in the about/licences view |
+| `react-aria-components` | 1.23.x | Apache-2.0 | 2026-12-02 | 4.2 M | Accessible tabs, drag and drop, combobox, dialogs, menus (Adobe). Apache-2.0 NOTICE shipped in the about/licences view |
 
 ### Runtime: renderer, rendering pipeline (worker, ADR-003)
 
