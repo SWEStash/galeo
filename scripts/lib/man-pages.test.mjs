@@ -15,7 +15,7 @@ describe('writeManPages', () => {
     expect(gunzipSync(readFileSync(path.join(out, 'gal.1.gz'))).toString()).toBe('.so man1/galeo.1\n');
   });
 
-  it("writes them readable by all and writable by the owner only, whatever the build's umask", () => {
+  it.skipIf(process.platform === 'win32')("writes them readable by all and writable by the owner only, whatever the build's umask", () => {
     const root = tree({ 'packaging/linux/galeo.1': '.TH GALEO 1\n', 'packaging/linux/gal.1': '.so man1/galeo.1\n' });
     const umask = process.umask(0o002);
     try {
