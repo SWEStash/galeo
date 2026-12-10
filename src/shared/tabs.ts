@@ -72,6 +72,9 @@ export interface TabGroup {
 
 /** How long a group's name may be, once trimmed (ADR-043). */
 export const GROUP_NAME_MAX = 60;
+/** The furthest line a tab may be placed at, and the longest anchor it may keep (saved sessions hold no more). */
+export const PLACE_LINE_MAX = 100_000_000;
+export const ANCHOR_MAX = 8192;
 
 /**
  * Where a tab is scrolled, as it survives a re-render (ADR-002): the first visible block's source

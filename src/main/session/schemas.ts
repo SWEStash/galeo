@@ -5,7 +5,7 @@ import { HISTORY_DEPTH } from '../../core/tabs/registry';
 import { isProfileId } from '../../core/profiles/names';
 import type { Parse } from '../../core/settings/json-file';
 import { CHOSEN_ENCODINGS } from '../../shared/contracts';
-import { GROUP_NAME_MAX } from '../../shared/tabs';
+import { ANCHOR_MAX, GROUP_NAME_MAX } from '../../shared/tabs';
 import { readerWidth, scrollAnchor, tabViewState, zoomLevel } from '../../shared/contracts/schemas';
 import { parserFor } from '../schemas/parse';
 
@@ -23,7 +23,7 @@ const path = z
 const entry = z.strictObject({
   path,
   // As long as a link may be (`documents.followLink` takes 8,192).
-  anchor: z.string().max(8192).nullable(),
+  anchor: z.string().max(ANCHOR_MAX).nullable(),
   position: scrollAnchor.optional(),
   encoding: z.enum(CHOSEN_ENCODINGS).optional(),
   ...tabViewState.shape,
