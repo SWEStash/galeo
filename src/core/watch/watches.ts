@@ -52,7 +52,8 @@ export class FolderWatches {
     const watched: Watched = {
       facts: facts
         ? new EntryFactsCache({
-            read: facts.read,
+            // Read only while it still resolves inside the folder: the listing checked it earlier.
+            read: async (path) => ((await watched.watch.stillInside(path)) ? facts.read(path) : null),
             count: facts.count,
             lastSeen: (path) => facts.lastSeen(window, path),
             clock: this.deps.clock,
