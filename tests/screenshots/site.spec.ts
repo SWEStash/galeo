@@ -58,6 +58,14 @@ test('log', async () => {
 
 test('tabs on the left with the palette', async () => {
   await shoot('tabs-left-palette', ALL, async (window) => {
+    // The load test's two files in a group, as Add to new group makes it.
+    await window.evaluate(async () => {
+      const { galeo } = globalThis.window;
+      const { tabs } = await galeo.tabs.snapshot();
+      const named = (name: string) => tabs.find((tab) => tab.path.endsWith(name))!.id;
+      await galeo.tabs.groupCreate([named('results.json'), named('requests.csv')], 'Load test');
+    });
+    await expect(window.locator('.tab-group-label')).toHaveCount(1);
     await showTab(window, 'plan.md');
     await window.mouse.move(WIDTH - 2, HEIGHT - 2);
     await window.keyboard.press('ControlOrMeta+Shift+P');
