@@ -251,6 +251,10 @@ test('collapsed, the panel is a strip of markers that still show and take tabs; 
     await expect(window.getByTestId('marker-tip')).toHaveText(/^math\.md · /);
     await rows(window).nth(2).click();
     await expect.poll(async () => (await snapshot(window)).active).toBe((await snapshot(window)).tabs[2]!.id);
+    // The pointer leaves the panel: resting on it shows the panel in full, without markers or their tip.
+    const document = (await shownDocument(window).boundingBox())!;
+    await window.mouse.move(document.x + document.width / 2, document.y + document.height / 2);
+    await expect(panel(window)).not.toHaveAttribute('data-peek');
     await window.keyboard.press('ArrowUp');
     await expect(window.getByTestId('marker-tip')).toHaveText(/^gfm\.md · /);
 
