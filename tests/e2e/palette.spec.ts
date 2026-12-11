@@ -136,6 +136,8 @@ test('About galeo shows its version and every notice it ships, and passes axe', 
     await expect(notices.locator('summary', { hasText: 'dompurify' })).toContainText('Apache-2.0');
     await expect(notices.locator('summary', { hasText: '(font)' })).toHaveCount(3);
     await expect(notices.locator('summary').first()).toHaveText('Electron · MIT');
+    // Checked once it has faded in: part-way through, its text is lighter than it is.
+    await expect(window.locator('.modal-overlay')).not.toHaveAttribute('data-entering');
     const results = await new AxeBuilder({ page: window }).setLegacyMode(true).include('[data-testid="about"]').analyze();
     expect(results.violations).toEqual([]);
     await window.keyboard.press('Escape');
