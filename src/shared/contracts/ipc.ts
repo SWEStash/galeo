@@ -132,6 +132,7 @@ export const CHANNELS = [
   'documents.read',
   'documents.setEncoding',
   'documents.followLink',
+  'documents.linkTarget',
   'documents.back',
   'documents.forward',
   'documents.resolveImage',
@@ -259,6 +260,8 @@ export interface Requests {
   'documents.setEncoding': [id: string, encoding: ChosenEncoding | null];
   /** Follows a link of the document, as written in it; main checks it against the file (SR-04). */
   'documents.followLink': [id: string, href: string, target: LinkTarget];
+  /** Where a link of the document leads, as the status bar shows it; null when following it would open nothing. Opens nothing. */
+  'documents.linkTarget': [id: string, href: string];
   'documents.back': [id: string];
   'documents.forward': [id: string];
   /** An image the document shows, as written in it; main answers with an opaque URL (ADR-004). */
@@ -450,6 +453,7 @@ export interface Responses {
   'documents.read': ReadReply;
   'documents.setEncoding': void;
   'documents.followLink': FollowResult;
+  'documents.linkTarget': string | null;
   'documents.back': HistoryResult;
   'documents.forward': HistoryResult;
   'documents.resolveImage': ImageResult;

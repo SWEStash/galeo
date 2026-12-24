@@ -23,6 +23,7 @@ type DocumentChannels =
   | 'documents.read'
   | 'documents.setEncoding'
   | 'documents.followLink'
+  | 'documents.linkTarget'
   | 'documents.back'
   | 'documents.forward'
   | 'documents.resolveImage'
@@ -136,6 +137,7 @@ export function documentHandlers(deps: {
       if (!records.setEncoding(id, event.sender.id, encoding)) throw new Error(UNKNOWN_DOCUMENT);
     },
     'documents.followLink': ([id, href, target], event) => links.follow(id, event.sender.id, href, target),
+    'documents.linkTarget': ([id, href], event) => links.shownTarget(id, event.sender.id, href),
     'documents.back': ([id], event) => links.back(id, event.sender.id),
     'documents.forward': ([id], event) => links.forward(id, event.sender.id),
     'documents.resolveImage': ([id, src], event) => links.resolveImage(id, event.sender.id, src),

@@ -18,6 +18,7 @@ import type { OutlineEntry } from '../worker/pipeline/render';
 import { diffOutline } from './diff-model';
 import { anchorAt, blockAtOrBefore, currentHeading, firstVisibleLine, keptTopFor, landingMark, landingOffset, scrollTopFor, type PlacedBlock } from './anchor';
 import { attachDiagrams, type Diagrams } from './diagrams';
+import { watchLinks } from './link-watch';
 import { loadSourceView, mountDocumentHost, placesFractions, sourceViewLoaded, type ColorScheme, type DocumentHost } from './host';
 import { createRenderedFinder, type Finder } from './rendered-finder';
 import { lineAtOffset, offsetOfLine, syncScrolling, type ScrollSync, type SyncBlock, type SyncPane } from './scroll-sync';
@@ -52,6 +53,8 @@ export interface DocumentViewProps {
   onResolveImage?: (src: string) => Promise<ImageResult>;
   /** A link was clicked; main decides what following it does. */
   onLink?: (href: string, options: { background: boolean }) => void;
+  /** The link under the pointer, or reached with the keyboard, changed: its href, or null for none. */
+  onLinkShown?: ((href: string | null) => void) | undefined;
   /** A right-click, on a link with its href: main shows the document's menu (ADR-004); the page shows none of its own. */
   onContextMenu?: ((link?: string) => void) | undefined;
   /** A code block's Copy button was pressed (#58): its text. */
@@ -233,6 +236,7 @@ export function DocumentView({
   follow = false,
   onFollowEnded,
   onLink,
+  onLinkShown,
   onContextMenu,
   onCopyCode,
   onResolveImage,
@@ -273,6 +277,8 @@ export function DocumentView({
   const positionListener = useLatest(onPosition);
   const linkListener = useLatest(onLink);
   const menuListener = useLatest(onContextMenu);
+  const shownLinkListener = useLatest(onLinkShown);
+  const linkWatch = useRef<ReturnType<typeof watchLinks> | null>(null);
   /** When a right-click last went through to Chromium's spell checker (#52). */
   const spellingClick = useRef(-Infinity);
   const shownView = useRef<ViewMode | null>(null);
@@ -501,7 +507,10 @@ export function DocumentView({
     root.addEventListener('pointerdown', onTurn);
     root.addEventListener('focusin', onTurn);
     element.addEventListener('contextmenu', onMenu);
+    const watch = watchLinks(root, (href) => shownLinkListener.current?.(href));
+    linkWatch.current = watch;
     return () => {
+      watch.dispose();
       root.removeEventListener('click', onClick);
       root.removeEventListener('auxclick', onClick);
       root.removeEventListener('pointerdown', onTurn);
@@ -547,6 +556,7 @@ export function DocumentView({
       element.dataset['reloadedAt'] = String(Date.now());
     }
     hasContent.current = true;
+    linkWatch.current?.recheck();
     // A new preview keeps following the pane the reader leads with, not its own adjustment above.
     if (sync.current) sync.current.controller.refresh(sync.current.rendered);
     if (showsRendered(view)) markDocumentPaint();

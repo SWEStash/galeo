@@ -273,6 +273,7 @@ function start(initialMode: StartupMode): void {
     shell,
     limiter: new ExternalOpenLimiter(systemClock),
     confirmBurst,
+    home: app.getPath('home'),
     dirname: path.dirname,
     resolve: path.resolve,
     parseUrl: (href) => {

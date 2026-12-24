@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChosenEncoding, FollowResult, HistoryResult, Recovered } from '../../shared/contracts';
-import type { ImageResult, RefusalReason, SaveResult, TaskToggleResult } from '../../shared/documents';
+import { LINK_MAX, type ImageResult, type RefusalReason, type SaveResult, type TaskToggleResult } from '../../shared/documents';
 import { fileName } from '../../shared/paths';
 import type { ScrollAnchor, TableDefaults, TabViewState } from '../../shared/tabs';
 import { DocumentPane, type DocumentPaneProps } from '../document/DocumentPane';
@@ -10,6 +10,7 @@ import { editors, type Editor } from '../edit/editors';
 import { useConfirmUnsaved } from '../edit/UnsavedPrompt';
 import type { RenderClient } from '../worker/client';
 import { logFailure, unlessClosed } from './closed-tab';
+import { setLinkTarget } from './link-target';
 import type { TabStatus, TabStore } from './store';
 import type { EditRequest } from '../document/requests';
 import type { DocumentMenuContext } from '../../shared/contracts/ipc';
@@ -247,6 +248,24 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
   const onViewState = useCallback((state: TabViewState) => store.setViewState(id, state), [id, store]);
   const dispatcher = useDispatcher();
   const contextMenu = useCallback((context: DocumentMenuContext) => void showDocumentMenu(id, context, (command) => dispatcher.run(command), onMessage), [id, onMessage, dispatcher]);
+  // Where the hovered or focused link leads (#174), as main resolves it; a late answer for a link left since is dropped.
+  const linkAsked = useRef(0);
+  const showLink = useCallback(
+    (href: string | null) => {
+      const asked = ++linkAsked.current;
+      if (href === null || href === '' || href.length > LINK_MAX) return setLinkTarget(id, null);
+      const show = (target: string | null) => asked === linkAsked.current && setLinkTarget(id, target);
+      window.galeo.documents.linkTarget(id, href).then(show, () => show(null));
+    },
+    [id],
+  );
+  useEffect(
+    () => () => {
+      linkAsked.current += 1;
+      setLinkTarget(id, null);
+    },
+    [id],
+  );
   const close = useCallback(() => store.close(id), [id, store]);
   const reread = useCallback(() => store.reread(id), [id, store]);
   const chooseEncoding = useCallback(
@@ -281,6 +300,7 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
       onRendering={onRendering}
       onStatus={onStatus}
       onChooseEncoding={chooseEncoding}
+      onLinkShown={showLink}
       onContextMenu={contextMenu}
       onClose={close}
       zoom={zoom}

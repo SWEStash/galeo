@@ -1834,8 +1834,47 @@ button.quiet:hover:not(:disabled) {
   background: var(--galeo-chrome-match);
 }
 
-.status-path {
+/* The path, and a link's target over it while one is hovered or focused (#174). */
+.status-place {
+  display: grid;
   flex: 0 1 auto;
+  min-width: 0;
+}
+.status-place > * {
+  grid-area: 1 / 1;
+}
+.status-place:has(> .status-link) > .status-path {
+  opacity: 0;
+}
+.status-link,
+.link-corner {
+  overflow: hidden;
+  color: var(--galeo-color-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.status-link {
+  align-self: center;
+  min-width: 0;
+  padding: 0 var(--galeo-space-sm);
+}
+/* With the status bar hidden, the target shows in the document's corner. */
+.link-corner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--galeo-space-2xs) var(--galeo-space-md);
+  border: 1px solid var(--galeo-color-border);
+  border-width: 1px 1px 0 0;
+  border-top-right-radius: var(--galeo-radius-sm);
+  background: var(--galeo-color-bg);
+  font: var(--galeo-text-sm) var(--galeo-font-ui);
+}
+.status-path {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

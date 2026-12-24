@@ -303,6 +303,12 @@ so in the status bar. Leaving edit mode closes the replace row and keeps find op
   suggestions and Add to dictionary come first (F12). (v0.13) On a link, **Copy link** comes first, above a
   line: a web or mail link's URL as written, a file link's absolute path with any `#anchor`; a link within
   the document has none.
+- (v0.13) **Where a link leads.** While a link is hovered or has keyboard focus, the status bar shows its target
+  over the path, with no delay: a web or mail link's address as the browser would get it (a look-alike host in
+  its `xn--` form), a file link's resolved path (`~/…`) with any `#anchor`, `#anchor` within the document. The
+  path comes back on the next frame. A long target is cut in the middle, never inside a web address's host.
+  With the status bar hidden, a label in the document's bottom-left corner shows it. A link that would open
+  nothing shows nothing. Not announced: the link is; its own title stays its tooltip.
 - `http(s)`/`mailto` links → open in the system browser/mail client. First time per profile, a
   one-line hint appears in the status bar ("External links open in your browser"); no dialog.
   Only links actually present in the document can be opened (ADR-004). **Burst guard**: if one

@@ -65,6 +65,7 @@ function setup(files: Record<string, string>, slow = '', { credits = Infinity, c
     confirmBurst: async () => true,
     dirname: path.posix.dirname,
     resolve: path.posix.resolve,
+    home: '/home/me',
     parseUrl: () => null,
   });
   const opened: string[] = [];
@@ -389,6 +390,15 @@ describe('documents.toggleTask (ADR-031)', () => {
     await expect(handlers['documents.toggleTask']([id, 1, `#${plan}`], otherWindow)).rejects.toThrow(/unknown document/);
     const settings = records.openSettings(1);
     await expect(handlers['documents.toggleTask']([settings.id, 1, `#${plan}`], event)).rejects.toThrow();
+  });
+});
+
+describe('documents.linkTarget', () => {
+  it("answers where a link of the read document leads, and nothing for another window", async () => {
+    const { handlers, id } = setup({ '/d/plan.md': '[next](sub/next.md#a)\n' });
+    await handlers['documents.read']([id, null], event);
+    expect(await handlers['documents.linkTarget']([id, 'sub/next.md#a'], event)).toBe('/d/sub/next.md#a');
+    expect(await handlers['documents.linkTarget']([id, 'sub/next.md#a'], { ...event, sender: { ...event.sender, id: 2 } })).toBeNull();
   });
 });
 

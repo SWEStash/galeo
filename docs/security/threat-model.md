@@ -427,7 +427,8 @@ whether a JSON tree or rendered Markdown shows. **Edit** is main's own Ctrl+E: m
 the window's shown tab, with the same rules and question as the key (ADR-013, ADR-015); the page
 can't name a tab or a file. On a link the page also sends its `href`: main offers **Copy link** only for a
 link in its own read of the document (as for following one, SR-04) and copies what it resolved itself;
-only the reader's choice in the menu writes the clipboard. The other choices come back as commands the page already has; a choice
+only the reader's choice in the menu writes the clipboard. `documents.linkTarget` (v0.13) answers the same
+resolution as text for the status bar, for the document's own links only; it opens and reads nothing. The other choices come back as commands the page already has; a choice
 earns one input credit, so **Save** spends it as Ctrl+S does and writes only an edit-enabled file.
 Saving a diagram (v0.7, #59) is the one write outside edit mode besides task boxes and PDF
 export. On the click, `diagrams.save` spends the input credit and main asks where in its own native

@@ -102,6 +102,11 @@ describe('document channel arguments (SR-11)', () => {
     }
   });
 
+  it('documents.linkTarget takes an id and a bounded href', () => {
+    expect(accepts('documents.linkTarget', [ID, 'next.md'])).toBe(true);
+    for (const bad of [[ID], [ID, ''], [ID, 'a'.repeat(8193)], [ID, 'a', 'b']]) expect(accepts('documents.linkTarget', bad)).toBe(false);
+  });
+
   it('documents.contextMenu takes the link under the click, bounded', () => {
     expect(accepts('documents.contextMenu', [ID, { tree: false, rich: true, link: 'next.md' }])).toBe(true);
     for (const link of ['', 'a'.repeat(8193), 1]) expect(accepts('documents.contextMenu', [ID, { tree: false, rich: true, link }])).toBe(false);

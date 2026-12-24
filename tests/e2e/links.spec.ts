@@ -1,7 +1,8 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { launchApp, removeTempHome, tempHome } from '../helpers/launch';
+import { appDirs, launchApp, removeTempHome, tempHome } from '../helpers/launch';
 import { saveFile } from '../helpers/save';
 
 const index = path.resolve(import.meta.dirname, '../fixtures/docs/links/index.md');
@@ -291,5 +292,83 @@ test("a link to a file that doesn't exist is marked, and the mark follows the do
   } finally {
     await close();
     removeTempHome(dir);
+  }
+});
+
+const LONG = `https://example.org/${'deep/'.repeat(60)}report.html`;
+const TARGETS = `# Targets
+
+[Site](https://example.org/a "Its own title") then [File](sub/other%20one.md#part) then [Below](#targets) then [Long](${LONG})
+
+Plain text.
+`;
+
+test('the status bar shows where a hovered or focused link leads, then the path again (#174)', async () => {
+  const dir = tempHome();
+  const file = path.join(dir, 'targets.md');
+  writeFileSync(file, TARGETS);
+  const { window, close } = await launchApp(['--', file], { env });
+  try {
+    const document = window.getByTestId('document');
+    const target = window.getByTestId('link-target');
+    const shownPath = window.getByTestId('status-path');
+    const covered = () => shownPath.evaluate((element) => getComputedStyle(element).opacity);
+    const link = (name: string) => document.getByRole('link', { name });
+    await expect(target).toHaveCount(0);
+    await link('Site').hover();
+    await expect(target).toHaveText('https://example.org/a');
+    expect(await covered()).toBe('0');
+    await expect(link('Site')).toHaveAttribute('title', 'Its own title');
+    await link('File').hover();
+    await expect(target).toHaveText(`${path.join(dir, 'sub', 'other one.md')}#part`);
+    await link('Below').hover();
+    await expect(target).toHaveText('#targets');
+    await link('Long').hover();
+    await expect(target).toHaveText(/^https:\/\/example\.org\/deep.*….*\/report\.html$/);
+    const results = await new AxeBuilder({ page: window }).setLegacyMode(true).include('.status-bar').analyze();
+    expect(results.violations).toEqual([]);
+    await document.getByText('Plain text.').hover();
+    await expect(target).toHaveCount(0);
+    expect(await covered()).toBe('1');
+    await expect(shownPath).toHaveText(file);
+
+    // From the keyboard, until focus moves on; a click's focus doesn't hold it.
+    await link('Site').focus();
+    await window.keyboard.press('Tab');
+    await expect(target).toHaveText(/other one\.md#part$/);
+    await window.keyboard.press('Shift+Tab');
+    await expect(target).toHaveText('https://example.org/a');
+    await link('Below').click();
+    await expect(target).toHaveText('#targets');
+    await document.getByText('Plain text.').hover();
+    await expect(target).toHaveCount(0);
+  } finally {
+    await close();
+    removeTempHome(dir);
+  }
+});
+
+test('with the status bar hidden, a link\'s target shows in the document\'s bottom-left corner (#174)', async () => {
+  const home = tempHome();
+  const { config } = appDirs(home);
+  mkdirSync(config, { recursive: true });
+  writeFileSync(path.join(config, 'settings.json'), '{"schemaVersion":1,"statusBar":false}');
+  const file = path.join(home, 'targets.md');
+  writeFileSync(file, TARGETS);
+  const { window, close } = await launchApp(['--', file], { env, home });
+  try {
+    await expect(window.getByTestId('document').locator('h1')).toBeVisible();
+    await expect(window.getByTestId('status-bar')).toHaveCount(0);
+    await window.getByTestId('document').getByRole('link', { name: 'Site' }).hover();
+    const target = window.getByTestId('link-target');
+    await expect(target).toHaveText('https://example.org/a');
+    const box = (await target.boundingBox())!;
+    const size = await window.evaluate(() => innerHeight);
+    expect([Math.round(box.x), Math.round(box.y + box.height)]).toEqual([0, size]);
+    await window.getByTestId('document').getByText('Plain text.').hover();
+    await expect(target).toHaveCount(0);
+  } finally {
+    await close();
+    removeTempHome(home);
   }
 });

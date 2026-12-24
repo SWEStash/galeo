@@ -38,6 +38,7 @@ function setup(options: { burst?: boolean; references?: (text: string) => Refere
     confirmBurst: async (window) => (asked.push(window), options.burst ?? true),
     dirname: path.posix.dirname,
     resolve: path.posix.resolve,
+    home: '/d',
     parseUrl: (href) => {
       try {
         const url = new URL(href);
@@ -66,6 +67,32 @@ describe('DocumentLinks.target', () => {
     const { links, id } = setup();
     expect(await links.target(id, 1, '/etc/passwd')).toBeNull();
     expect(await links.target(id, 2, 'next.md')).toBeNull();
+  });
+});
+
+describe('DocumentLinks.shownTarget (#174)', () => {
+  it.each([
+    ['https://example.org/a', 'https://example.org/a'],
+    ['mailto:me@example.org', 'mailto:me@example.org'],
+    ['next.md', '~/next.md'],
+    ['next.md#scope', '~/next.md#scope'],
+    ['../up/a%20b.md', '/up/a b.md'],
+    ['#intro', '#intro'],
+    ['//evil.example/x', null],
+    ['javascript:alert(1)', null],
+    ['/etc/passwd', null],
+  ])('shows %s as %s', async (href, shown) => {
+    const page = setup();
+    page.links.remember(page.id, 1, '/d/plan.md', `${DOC}\n\n[up](../up/a%20b.md)`, 'markdown');
+    expect(await page.links.shownTarget(page.id, 1, href)).toBe(shown);
+    expect(page.spent).toEqual([]);
+  });
+
+  it('shows the address the browser would get, so a look-alike host shows as what it is', async () => {
+    const page = setup();
+    page.links.remember(page.id, 1, '/d/plan.md', '[apple.com](https://\u0430pple.com/)', 'markdown');
+    const [href] = (referencesTask({ text: '[apple.com](https://\u0430pple.com/)', format: 'markdown' }) as References).links;
+    expect(await page.links.shownTarget(page.id, 1, href!)).toMatch(/^https:\/\/xn--/);
   });
 });
 
