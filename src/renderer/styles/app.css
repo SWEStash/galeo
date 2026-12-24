@@ -2333,6 +2333,20 @@ button.quiet:hover:not(:disabled) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A name cut short opens in full below the bar (#176). */
+.zoom-viewer-title[data-cut],
+.zoom-viewer-description {
+  cursor: pointer;
+}
+.zoom-viewer-description {
+  box-sizing: border-box;
+  flex: none;
+  max-height: 25vh;
+  padding: var(--galeo-space-md) var(--galeo-space-lg);
+  overflow: auto;
+  border-bottom: 1px solid var(--galeo-color-border);
+  overflow-wrap: anywhere;
+}
 .zoom-viewer-zoom {
   min-width: 4em;
   color: var(--galeo-color-muted);

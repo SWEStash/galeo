@@ -149,3 +149,82 @@ test('an SVG with only a viewBox shows in the page and in the viewer, its Expand
   }
 });
 
+test('a description too long for the viewer\'s bar can be expanded and read in full (#176)', async () => {
+  const doc = path.resolve(import.meta.dirname, '../fixtures/docs/images/long-alt.md');
+  const { window, close } = await launchApp(['--', doc]);
+  try {
+    const document = window.getByTestId('document');
+    const chart = document.getByRole('img', { name: /^A bar chart of weekly/ });
+    await expect.poll(() => chart.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(480);
+    await chart.click();
+    const viewer = window.getByRole('dialog', { name: /^A bar chart of weekly/ });
+    const stage = viewer.getByTestId('zoom-stage');
+    const viewport = viewer.getByTestId('zoom-viewport');
+    const text = viewer.getByTestId('zoom-description');
+    const more = viewer.getByRole('button', { name: 'More' });
+    const less = viewer.getByRole('button', { name: 'Less' });
+    const place = () => stage.evaluate((element) => [element.dataset['scale'], element.dataset['x']]);
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect(text).toHaveCount(0);
+    await expect(stage.locator('img')).toBeVisible();
+    await window.keyboard.press('-');
+    const before = await place();
+    const height = (await viewport.boundingBox())!.height;
+
+    // From the keyboard: the whole text, wrapped, in about a quarter of the window at most, scrolling.
+    await more.focus();
+    await window.keyboard.press('Enter');
+    await expect(less).toHaveAttribute('aria-expanded', 'true');
+    await expect(less).toBeFocused();
+    await expect(text).toHaveText((await chart.getAttribute('alt'))!);
+    const size = await text.evaluate((element) => ({ width: [element.scrollWidth, element.clientWidth], text: element.scrollHeight, shown: element.clientHeight, window: innerHeight }));
+    expect(size.width[0]).toBe(size.width[1]);
+    expect(size.shown).toBeLessThanOrEqual(size.window / 4 + 1);
+    expect(size.text).toBeGreaterThan(size.shown);
+    expect(await place()).toEqual(before);
+    const results = await new AxeBuilder({ page: window }).setLegacyMode(true).include('[role="dialog"]').analyze();
+    expect(results.violations).toEqual([]);
+
+    // The arrow keys scroll the text to its end while it has focus; the image stays where it is.
+    await text.focus();
+    await window.keyboard.press('ArrowDown');
+    await expect.poll(() => text.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await window.keyboard.press('End');
+    await expect.poll(() => text.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(2);
+    expect(await place()).toEqual(before);
+
+    // Fit uses the space left under the text.
+    await window.keyboard.press('0');
+    const left = (await viewport.boundingBox())!;
+    expect(left.height).toBeLessThan(height);
+    const image = (await stage.locator('img').boundingBox())!;
+    expect(image.y).toBeGreaterThanOrEqual(left.y);
+    expect(image.y + image.height).toBeLessThanOrEqual(left.y + left.height);
+
+    // A click on the text closes it, one on the title opens it; the zoom is kept.
+    const fitted = await place();
+    await text.click();
+    await expect(text).toHaveCount(0);
+    await expect(more).toBeFocused();
+    expect(await place()).toEqual(fitted);
+    await viewer.locator('.zoom-viewer-title').click();
+    await expect(text).toBeVisible();
+
+    // Esc closes the viewer with the text open, and each open starts with it closed.
+    await window.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+    await chart.click();
+    await expect(more).toBeVisible();
+    await expect(text).toHaveCount(0);
+    await window.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+
+    // A description that fits has nothing to expand.
+    await document.getByRole('img', { name: 'A short one' }).click();
+    const short = window.getByRole('dialog', { name: 'A short one' });
+    await expect(short.getByTestId('zoom-stage').locator('img')).toBeVisible();
+    await expect(short.getByRole('button', { name: 'More' })).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
