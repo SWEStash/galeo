@@ -58,6 +58,8 @@ export interface DocumentMenuContext {
   rich: boolean;
   /** The view takes notes (ADR-041): Add note applies. */
   note?: boolean | undefined;
+  /** The link under the click, as the document has it: main offers Copy link if it knows it. */
+  link?: string | undefined;
 }
 
 export interface OtherWindow {

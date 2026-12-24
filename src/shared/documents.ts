@@ -1,6 +1,9 @@
 import type { FormatId, ViewMode } from './formats';
 import type { ScrollAnchor } from './tabs';
 
+/** The longest link href the page may send to main. */
+export const LINK_MAX = 8192;
+
 /** Larger files aren't read at all (the too-large state); logs of 100 MB+ still open. A save's text has the same cap. */
 export const READ_MAX_BYTES = 256 * 1024 * 1024;
 

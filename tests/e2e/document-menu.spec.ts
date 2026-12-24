@@ -87,3 +87,42 @@ test('the palette\'s Open with default app shows the same menu', async () => {
     await close();
   }
 });
+
+test('Copy link on a right-clicked link copies its URL, or the path of the file it names (#173)', async () => {
+  const dir = tempHome();
+  const file = path.join(dir, 'notes.md');
+  writeFileSync(file, '# Notes\n\n[Site](https://example.org/a?b=1) and [**Other** file](sub/other%20one.md#part) and [Below](#notes)\n');
+  const { app, window, close } = await launchApp(['--', file], { env: { GALEO_TEST_MENU_CHOICE: 'copy-link' } });
+  const copied = () => app.evaluate(({ clipboard }) => clipboard.readText());
+  const link = (name: string) => shownDocument(window).getByRole('link', { name });
+  try {
+    await app.evaluate(({ clipboard }) => clipboard.writeText('before'));
+    await link('Site').click({ button: 'right' });
+    await expect.poll(copied).toBe('https://example.org/a?b=1');
+    expect((await lastMenu(app)).slice(0, 2)).toEqual(['Copy link', 'Back (off)']);
+    // On an element inside the link.
+    await shownDocument(window).locator('a strong').click({ button: 'right' });
+    await expect.poll(copied).toBe(`${path.join(dir, 'sub', 'other one.md')}#part`);
+
+    // The menu's key, on the focused link; macOS has none.
+    if (process.platform !== 'darwin') {
+      await app.evaluate(({ clipboard }) => clipboard.writeText('before'));
+      await link('Site').focus();
+      await window.keyboard.press('Shift+F10');
+      await expect.poll(copied).toBe('https://example.org/a?b=1');
+    }
+
+    // An anchor in the document, and a click outside any link: the menu as before.
+    const menus = () => app.evaluate(() => (globalThis as { __galeoMenus?: unknown[] }).__galeoMenus?.length ?? 0);
+    for (const target of [link('Below'), shownDocument(window).locator('h1')]) {
+      const before = await menus();
+      await target.click({ button: 'right' });
+      await expect.poll(menus).toBe(before + 1);
+      expect((await lastMenu(app))[0]).toBe('Back (off)');
+    }
+    await expect(shownDocument(window).locator('h1')).toHaveText('Notes');
+  } finally {
+    await close();
+    removeTempHome(dir);
+  }
+});

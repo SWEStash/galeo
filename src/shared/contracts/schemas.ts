@@ -2,7 +2,7 @@ import { z, type ZodType } from 'zod';
 import { WINDOW_COMMANDS } from '../keymap';
 import { TAB_PANEL_MAX, TAB_PANEL_MIN, type SettingsOverrides } from '../settings';
 import { CHOSEN_ENCODINGS, type AnyChannel, type Requests } from './ipc';
-import { READ_MAX_BYTES } from '../documents';
+import { LINK_MAX, READ_MAX_BYTES } from '../documents';
 import { SPLIT_MAX_RATIO, SPLIT_MIN_RATIO } from '../formats';
 import { PLACE_LINE_MAX } from '../tabs';
 import { NOTE_QUOTE_MAX, NOTE_TEXT_MAX, NOTES_MAX, type Note } from '../notes';
@@ -96,14 +96,14 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'app.uninstallProfileLauncher': z.tuple([]),
   'documents.read': z.tuple([documentId, version.nullable()]),
   'documents.setEncoding': z.tuple([documentId, z.enum(CHOSEN_ENCODINGS).nullable()]),
-  'documents.followLink': z.tuple([documentId, z.string().min(1).max(8192), z.enum(['current', 'background'])]),
+  'documents.followLink': z.tuple([documentId, z.string().min(1).max(LINK_MAX), z.enum(['current', 'background'])]),
   'documents.back': z.tuple([documentId]),
   'documents.forward': z.tuple([documentId]),
   'documents.resolveImage': z.tuple([documentId, z.string().min(1).max(8192)]),
   'documents.missingLinks': z.tuple([documentId]),
   'documents.toggleTask': z.tuple([documentId, z.number().int().min(1).max(100_000_000), z.string().min(1).max(256)]),
   'documents.pathMenu': z.tuple([documentId]),
-  'documents.contextMenu': z.tuple([documentId, z.strictObject({ tree: z.boolean(), rich: z.boolean(), note: z.boolean().optional() })]),
+  'documents.contextMenu': z.tuple([documentId, z.strictObject({ tree: z.boolean(), rich: z.boolean(), note: z.boolean().optional(), link: z.string().min(1).max(LINK_MAX).optional() })]),
   'documents.save': z.tuple([documentId, z.string().max(READ_MAX_BYTES), version.nullable()]),
   'documents.exportPdf': z.tuple([documentId]),
   'documents.printPdf': z.tuple([z.string().min(1).max(100)]),

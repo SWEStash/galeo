@@ -19,11 +19,12 @@ export function showNativeMenu(windowId: number, items: readonly MenuItem[], isP
     // A choice resolves at once; the close callback may come before or after it, so it answers
     // null only on the next turn, when a click would already have resolved.
     const template = (entries: readonly MenuItem[]): MenuItemConstructorOptions[] =>
-      entries.map((item) =>
+      entries.flatMap((item): MenuItemConstructorOptions[] => [
         item.submenu
           ? { label: item.label, enabled: item.enabled ?? true, submenu: template(item.submenu) }
           : { label: item.label, enabled: item.enabled ?? true, ...(item.checked !== undefined ? { type: 'checkbox' as const, checked: item.checked } : {}), click: () => resolve(item.id) },
-      );
+        ...(item.lineAfter ? [{ type: 'separator' as const }] : []),
+      ]);
     const menu = Menu.buildFromTemplate(template(items));
     menu.popup({ window, callback: () => setImmediate(() => resolve(null)) });
   });

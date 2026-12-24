@@ -1,6 +1,7 @@
 import { hasScheme, isNetworkPathReference } from '../../shared/markdown/urls';
 
-type LinkTarget =
+/** Where a link leads. */
+export type ResolvedLink =
   | { kind: 'anchor'; anchor: string }
   | { kind: 'file'; path: string; anchor: string | null }
   | { kind: 'external'; url: string }
@@ -36,7 +37,7 @@ function decode(text: string): string | null {
  * What following `href` means: a place in this document, a local file, an external URL, or
  * nothing. Main calls this only for hrefs in the document's own link set.
  */
-export function classifyLink(href: string, context: LinkContext): LinkTarget {
+export function classifyLink(href: string, context: LinkContext): ResolvedLink {
   if (hasScheme(href)) {
     const url = context.parseUrl(href);
     if (!url) return { kind: 'refused', reason: 'malformed' };

@@ -52,6 +52,23 @@ function setup(options: { burst?: boolean; references?: (text: string) => Refere
   return { clock, records, tasks, shell, links, id, asked, fs, spent };
 }
 
+describe('DocumentLinks.target', () => {
+  it('says where a link of the document leads, without following it or spending input', async () => {
+    const { links, records, shell, spent, id } = setup();
+    expect(await links.target(id, 1, 'next.md#scope')).toEqual({ kind: 'file', path: '/d/next.md', anchor: 'scope' });
+    expect(await links.target(id, 1, 'https://example.org/a')).toEqual({ kind: 'external', url: 'https://example.org/a' });
+    expect(await links.target(id, 1, '#intro')).toEqual({ kind: 'anchor', anchor: 'intro' });
+    expect(records.get(id, 1)?.path).toBe('/d/plan.md');
+    expect([spent, shell.calls]).toEqual([[], []]);
+  });
+
+  it("says nothing of a link the document doesn't have, or of another window's tab", async () => {
+    const { links, id } = setup();
+    expect(await links.target(id, 1, '/etc/passwd')).toBeNull();
+    expect(await links.target(id, 2, 'next.md')).toBeNull();
+  });
+});
+
 describe('DocumentLinks.follow', () => {
   it('reads the links of an MDX document as MDX: an expression is not a link', async () => {
     const page = setup();

@@ -52,8 +52,8 @@ export interface DocumentViewProps {
   onResolveImage?: (src: string) => Promise<ImageResult>;
   /** A link was clicked; main decides what following it does. */
   onLink?: (href: string, options: { background: boolean }) => void;
-  /** A right-click: main shows the document's menu (ADR-004); the page shows none of its own. */
-  onContextMenu?: (() => void) | undefined;
+  /** A right-click, on a link with its href: main shows the document's menu (ADR-004); the page shows none of its own. */
+  onContextMenu?: ((link?: string) => void) | undefined;
   /** A code block's Copy button was pressed (#58): its text. */
   onCopyCode?: ((text: string) => Promise<boolean>) | undefined;
   /** Where to be once the content is in (a tab waking up); the view stays hidden until it's there. */
@@ -489,7 +489,9 @@ export function DocumentView({
         return;
       }
       event.preventDefault();
-      menuListener.current?.();
+      const under = event.composedPath()[0];
+      const link = under instanceof Element ? under.closest('a[href]')?.getAttribute('href') : null;
+      menuListener.current?.(link ?? undefined);
     };
     const onTurn = (event: Event) => {
       turnedTo.current = event.composedPath().includes(host().article) ? 'rendered' : 'source';

@@ -41,7 +41,8 @@ How to move around a document and change how it shows. Each file type has its ow
   log has a **Follow** button; a click on the zoom or the reader width puts it back.
   Markdown counts its prose only: code blocks, math, diagrams and front matter aren't words.
 - The document's **right-click menu** has Back, Forward, Find…, Reload, Edit (or Save while editing),
-  a JSON tree's Expand all, Collapse all and Copy JSON path, and the file's entries below.
+  a JSON tree's Expand all, Collapse all and Copy JSON path, and the file's entries below. On a link it starts with **Copy link**: the
+  URL of a web link, or the full path of the file a link names.
 - **Open with default app** (in the palette, or the right-click menu) hands the file to the app your system uses for it. It
   isn't offered for programs and launchers, and on macOS and Windows only for known document types:
   images, PDF, office documents, audio and video, and the text formats galeo reads.

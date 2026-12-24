@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DocumentMenus } from '../../../src/core/documents/menus';
 import { TabRegistry } from '../../../src/core/tabs/registry';
 import type { MenuItem } from '../../../src/core/ports';
+import type { ResolvedLink } from '../../../src/core/links/classify';
 import { FakeFileSystem, FakeOsShell } from '../../helpers/fakes';
 
 function setup(
@@ -9,7 +10,7 @@ function setup(
   files: Record<string, string> = { '/d/plans/plan.md': '# plan' },
   platform = 'linux',
   answer?: () => Promise<string | null>,
-  { editing = false, spelling = null as { word: string; suggestions: string[] } | null } = {},
+  { editing = false, spelling = null as { word: string; suggestions: string[] } | null, links = {} as Record<string, ResolvedLink> } = {},
 ) {
   let n = 0;
   const tabs = new TabRegistry(() => `id-${++n}`);
@@ -32,6 +33,7 @@ function setup(
     spelling: () => spelling,
     respell: (window, text) => void spelled.push(`${window} respell ${text}`),
     learn: (word) => void spelled.push(`learn ${word}`),
+    link: async (id, window, href) => (id === 'id-1' && window === 1 ? (links[href] ?? null) : null),
   });
   const { id } = tabs.open(Object.keys(files)[0] ?? '/d/gone.md', 1);
   return { menus, tabs, shell, fs, copied, shown, edits, spelled, id };
@@ -124,6 +126,36 @@ describe('DocumentMenus.document (UX F11)', () => {
     const moved = setup(null, undefined, 'linux', async () => (move(), 'reload'));
     move = () => void moved.tabs.navigate(moved.id, 1, { path: '/d/other.md', anchor: null });
     expect(await moved.menus.document(moved.id, 1, READING)).toBeNull();
+  });
+});
+
+describe('DocumentMenus.document on a link (#173)', () => {
+  const links: Record<string, ResolvedLink> = {
+    'https://Example.org': { kind: 'external', url: 'https://example.org/' },
+    'mailto:me@example.org': { kind: 'external', url: 'mailto:me@example.org' },
+    '../a%20b.md': { kind: 'file', path: '/d/a b.md', anchor: null },
+    'next.md#scope': { kind: 'file', path: '/d/next.md', anchor: 'scope' },
+    '#intro': { kind: 'anchor', anchor: 'intro' },
+    'javascript:alert(1)': { kind: 'refused', reason: 'scheme' },
+  };
+
+  it.each([
+    ['https://Example.org', 'https://Example.org'],
+    ['mailto:me@example.org', 'mailto:me@example.org'],
+    ['../a%20b.md', '/d/a b.md'],
+    ['next.md#scope', '/d/next.md#scope'],
+  ])('offers Copy link first, above a line, and copies %s as %s', async (link, text) => {
+    const { menus, shown, copied, id } = setup('copy-link', undefined, 'linux', undefined, { links });
+    expect(await menus.document(id, 1, { ...READING, link })).toBeNull();
+    expect(shown[0]!.items.slice(0, 2)).toEqual([{ id: 'copy-link', label: 'Copy link', lineAfter: true }, { id: 'back', label: 'Back', enabled: false }]);
+    expect(copied).toEqual([text]);
+  });
+
+  it.each(['#intro', 'javascript:alert(1)', '/etc/not-in-the-document'])('offers nothing for %s', async (link) => {
+    const { menus, shown, copied, id } = setup('copy-link', undefined, 'linux', undefined, { links });
+    expect(await menus.document(id, 1, { ...READING, link })).toBeNull();
+    expect(shown[0]!.items[0]!.id).toBe('back');
+    expect(copied).toEqual([]);
   });
 });
 
