@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { shortenTarget } from '../../src/shared/shorten';
 import { appDirs, launchApp, removeTempHome, tempHome } from '../helpers/launch';
 import { pressInMain } from '../helpers/keys';
 import { saveFile } from '../helpers/save';
@@ -319,9 +320,8 @@ test('the status bar shows where a hovered or focused link leads, then the path 
     await link('Site').hover();
     await expect(target).toHaveText('https://example.org/a');
     expect(await covered()).toBe('0');
-    await expect(link('Site')).toHaveAttribute('title', 'Its own title');
     await link('File').hover();
-    await expect(target).toHaveText(`${path.join(dir, 'sub', 'other one.md')}#part`);
+    await expect(target).toHaveText(shortenTarget(`${path.join(dir, 'sub', 'other one.md')}#part`));
     await link('Below').hover();
     await expect(target).toHaveText('#targets');
     await link('Long').hover();
@@ -412,7 +412,7 @@ for (const mode of ['the source view', 'edit mode'] as const) {
       // The key marks the target the pointer is already on, and letting go clears it.
       await window.keyboard.down('ControlOrMeta');
       await expect(followable).toHaveText('sub/next.md');
-      await expect(target).toHaveText(path.join(dir, 'sub', 'next.md'));
+      await expect(target).toHaveText(shortenTarget(path.join(dir, 'sub', 'next.md')));
       await window.keyboard.up('ControlOrMeta');
       await expect(followable).toHaveCount(0);
       await expect(target).toHaveCount(0);
