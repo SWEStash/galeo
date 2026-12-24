@@ -92,6 +92,7 @@ function stubBridge(info: Partial<AppInfo> = {}, documents: { records?: Document
       resolveImage: vi.fn().mockResolvedValue({ kind: 'refused', reason: 'not-in-document' }),
       toggleTask: vi.fn().mockResolvedValue({ kind: 'refused', reason: 'no-input' }),
       missingLinks: vi.fn().mockResolvedValue([]),
+      linkTarget: vi.fn().mockResolvedValue(null),
       pathMenu: vi.fn().mockResolvedValue(undefined),
       contextMenu: vi.fn().mockResolvedValue(null),
       exportPdf: vi.fn().mockResolvedValue(null),

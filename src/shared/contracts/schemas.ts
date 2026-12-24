@@ -97,6 +97,7 @@ export const requestSchemas: { [C in AnyChannel]: ZodType<Requests[C]> } = {
   'documents.read': z.tuple([documentId, version.nullable()]),
   'documents.setEncoding': z.tuple([documentId, z.enum(CHOSEN_ENCODINGS).nullable()]),
   'documents.followLink': z.tuple([documentId, z.string().min(1).max(LINK_MAX), z.enum(['current', 'background'])]),
+  'documents.linkTarget': z.tuple([documentId, z.string().min(1).max(LINK_MAX)]),
   'documents.back': z.tuple([documentId]),
   'documents.forward': z.tuple([documentId]),
   'documents.resolveImage': z.tuple([documentId, z.string().min(1).max(8192)]),

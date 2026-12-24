@@ -136,6 +136,7 @@ export function standIn(files: MemoryFiles, open: readonly string[], say: (messa
       if (!tabs.setEncoding(id, WINDOW, encoding)) throw new Error(UNKNOWN_DOCUMENT);
     },
     'documents.followLink': () => ({ kind: 'refused', reason: 'unavailable' }),
+    'documents.linkTarget': () => null,
     'documents.back': () => ({ kind: 'none' }),
     'documents.forward': () => ({ kind: 'none' }),
     'documents.resolveImage': () => ({ kind: 'refused', reason: 'unavailable' }),

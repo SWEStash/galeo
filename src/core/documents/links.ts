@@ -2,6 +2,7 @@ import type { LinkTarget } from '../../shared/contracts';
 import type { FollowResult, HistoryResult, ImageResult } from '../../shared/documents';
 import type { WorkerFormat } from '../../shared/formats';
 import type { References } from '../../shared/markdown/references';
+import { shownPath } from '../../shared/paths';
 import { classifyLink, type LinkContext, type ResolvedLink } from '../links/classify';
 import type { ExternalOpenLimiter } from '../links/limiter';
 import { FsError, isMissing, type FileSystem, type OsShell, type TaskRunner } from '../ports';
@@ -27,6 +28,8 @@ interface DocumentLinksDeps extends Omit<LinkContext, 'documentPath'> {
   tasks: TaskRunner;
   shell: OsShell;
   limiter: ExternalOpenLimiter;
+  /** The home folder, shown as `~`. */
+  home: string;
   /** Asks the user, in a native dialog, whether a document may keep opening links. */
   confirmBurst: (window: number) => Promise<boolean>;
 }
@@ -66,6 +69,18 @@ export class DocumentLinks {
     const found = await this.references(id, window);
     if (!found || found === 'unavailable' || !found.references.links.includes(href)) return null;
     return classifyLink(href, { ...this.deps, documentPath: found.record.path });
+  }
+
+  /**
+   * That target as the status bar shows it (#174): the address the browser would get, a file's path (`~/…`)
+   * with any anchor, or `#anchor` within the document. Null when following it would open nothing.
+   */
+  async shownTarget(id: string, window: number, href: string): Promise<string | null> {
+    const target = await this.target(id, window, href);
+    if (!target || target.kind === 'refused') return null;
+    if (target.kind === 'external') return target.url;
+    const anchor = target.anchor ? `#${target.anchor}` : '';
+    return target.kind === 'file' ? `${shownPath(target.path, this.deps.home)}${anchor}` : anchor || '#';
   }
 
   /** With `background`, a local link opens in a new tab after the active one (after this one, in its group, if it has one); this tab stays put. */

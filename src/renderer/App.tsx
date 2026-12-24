@@ -37,6 +37,7 @@ import { CrashLoop, SandboxUnavailable, UnsandboxedBadge } from './StartupScreen
 import { DropArea } from './tabs/DropArea';
 import { EmptyWindow } from './tabs/EmptyWindow';
 import type { FindAllChoice } from './tabs/FindAll';
+import { LinkLabel } from './tabs/LinkLabel';
 import { MoveTabDialog } from './tabs/MoveTabDialog';
 import { StatusBar } from './tabs/StatusBar';
 import { TabBar } from './tabs/TabBar';
@@ -395,6 +396,7 @@ function MainView({ sandboxed, platform, commandLauncher, version }: { sandboxed
                   </TabPanel>
                 ))}
               </DropArea>
+              {settings?.settings.statusBar === false && <LinkLabel tab={view.active} className="link-corner" />}
             </main>
           </div>
           {/* The watched folder panel's place; the panel is drawn from outside the tabs (below). */}

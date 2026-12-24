@@ -11,6 +11,7 @@ import { RENDERED_VIEW_NAMES } from '../document/formats';
 import { widthLabel } from '../document/width';
 import { Icon } from '../ui/icons';
 import { unlessClosed } from './closed-tab';
+import { LinkLabel } from './LinkLabel';
 import { metricsLabel, tasksLabel } from './metrics';
 import { shownTab, type TabStatus, type TabStore, type TabsView } from './store';
 
@@ -87,15 +88,19 @@ export function StatusBar({ view, store, say, children }: { view: TabsView; stor
   return (
     <footer className="status-bar" data-testid="status-bar">
       {tab && tab.kind !== 'settings' && (
-        <button
-          type="button"
-          className="status-path"
-          data-testid="status-path"
-          title={`${tab.path} · copy or reveal`}
-          onClick={() => void window.galeo.documents.pathMenu(tab.id).catch(unlessClosed(say, "The file's menu couldn't open"))}
-        >
-          {tab.path}
-        </button>
+        // A link's target covers the path, which stays in place: focus on it is never lost.
+        <span className="status-place">
+          <button
+            type="button"
+            className="status-path"
+            data-testid="status-path"
+            title={`${tab.path} · copy or reveal`}
+            onClick={() => void window.galeo.documents.pathMenu(tab.id).catch(unlessClosed(say, "The file's menu couldn't open"))}
+          >
+            {tab.path}
+          </button>
+          <LinkLabel tab={tab.id} className="status-link" />
+        </span>
       )}
       {status?.view && <ViewMenu status={status} onCommand={(command) => dispatcher.run(command)} />}
       {status?.view && (

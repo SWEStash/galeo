@@ -90,6 +90,7 @@ export interface DocumentPaneProps {
   onChooseEncoding: (encoding: ChosenEncoding | null) => void;
   /** Main's menu for the document (right-click, or a state's "File actions…"). */
   /** The document's right-click menu; `tree`: a JSON tree shows. */
+  onLinkShown: (href: string | null) => void;
   onContextMenu: (context: DocumentMenuContext) => void;
   onClose: () => void;
   /** The tab's zoom; it scales the document only. */
@@ -192,6 +193,7 @@ export function DocumentPane({
   onRendering,
   onStatus,
   onChooseEncoding,
+  onLinkShown,
   onContextMenu,
   onClose,
   zoom,
@@ -1074,6 +1076,7 @@ export function DocumentPane({
           follow={follow}
           onFollowEnded={endFollow}
           onLink={onLink}
+          onLinkShown={onLinkShown}
           onContextMenu={menu}
           onCopyCode={copyCode}
           onResolveImage={onResolveImage}

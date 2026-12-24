@@ -40,6 +40,8 @@ How to move around a document and change how it shows. Each file type has its ow
   line count (in the source view) and, for Markdown and `.txt`, the word count and reading time. A
   log has a **Follow** button; a click on the zoom or the reader width puts it back.
   Markdown counts its prose only: code blocks, math, diagrams and front matter aren't words.
+- Point at a link, or reach it with Tab, and the status bar shows **where it leads** in place of the path
+  (with the status bar hidden, the document's bottom-left corner does).
 - The document's **right-click menu** has Back, Forward, Find…, Reload, Edit (or Save while editing),
   a JSON tree's Expand all, Collapse all and Copy JSON path, and the file's entries below. On a link it starts with **Copy link**: the
   URL of a web link, or the full path of the file a link names.
