@@ -141,10 +141,14 @@ function LiveTab({ id, active, path, staleReads, zoom, store, client, scheme, on
   );
 
   const followLink = useCallback(
-    (href: string, { background }: { background: boolean }) => {
+    (href: string, { background, unsaved }: { background: boolean; unsaved: boolean }) => {
       void window.galeo.documents
         .followLink(id, href, background ? 'background' : 'current')
-        .then(moved, unlessClosed(onMessage, "The link couldn't be followed"));
+        .then(
+          // Main knows the links of the file as saved (SR-04): one just written isn't there yet.
+          (result) => (unsaved && result.kind === 'refused' && result.reason === 'not-in-document' ? onMessage('Save the file first to follow this link') : moved(result)),
+          unlessClosed(onMessage, "The link couldn't be followed"),
+        );
     },
     [id, moved, onMessage],
   );

@@ -264,7 +264,7 @@ diagram's directives never reach the next.
 
 **SR-04 — Only safe URLs reach the OS.** `shell.openExternal` accepts only `http:`, `https:` and
 `mailto:` URLs, parsed and normalized in main, **and only URLs that appear literally in the link
-set of the tab's document as read by main** (so a compromised renderer cannot build an
+set of the tab's document as read, or just saved, by main** (so a compromised renderer cannot build an
 exfiltration URL), **rate-limited** to 1 per second per window, with a confirmation when one
 document triggers more than 3 within 10 s; every other request is refused with a status-bar
 message. galeo registers **no** OS-level URL scheme handler; `galeo://` is internal to the app

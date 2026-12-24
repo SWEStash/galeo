@@ -356,7 +356,7 @@ sequenceDiagram
   participant M as Main
   participant OS as OS handlers
   R->>M: followLink(tabId, href)
-  M->>M: Link extractor: is href in the link set of tab's document (as read by Main)?
+  M->>M: Link extractor: is href in the link set of tab's document (as read or saved by Main)?
   alt relative link to a supported file, present in the document
     M->>M: resolve against document path → read grant → navigate the tab (history push)
     M-->>R: navigated (+ tabs.changed snapshot), the renderer reads the document again

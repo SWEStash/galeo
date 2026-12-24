@@ -65,6 +65,7 @@ there. On macOS, Ctrl is Cmd, except Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+G, and Cm
 | Add the next match / every match as cursors | Ctrl+D / Ctrl+Shift+L |
 | Add a cursor above / below | Shift+Alt+↑ / Shift+Alt+↓ |
 | Add a cursor / a column of cursors | Ctrl+click / Alt+drag |
+| Follow a link (on its URL; also in the source view) | Ctrl+click |
 | Back to one cursor | Esc |
 | Indent / un-indent | Tab / Shift+Tab |
 | Leave the editor with the keyboard | Esc then Tab, or Ctrl+M (Control+M on macOS) |

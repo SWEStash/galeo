@@ -402,6 +402,18 @@ describe('documents.linkTarget', () => {
   });
 });
 
+describe('documents.save and links (#175)', () => {
+  it("makes the saved text's links the document's: a new one is known, a removed one isn't", async () => {
+    const { handlers, grants, id } = setup({ '/d/plan.md': '[old](old.md)\n' });
+    await handlers['documents.read']([id, null], event);
+    grants.grant(id, 1, '/d/plan.md');
+    const target = (href: string) => handlers['documents.linkTarget']([id, href], event);
+    expect([await target('old.md'), await target('new.md')]).toEqual(['/d/old.md', null]);
+    expect(await handlers['documents.save']([id, '[new](new.md)\n', '#[old](old.md)\n'], event)).toMatchObject({ kind: 'saved' });
+    expect([await target('old.md'), await target('new.md')]).toEqual([null, '/d/new.md']);
+  });
+});
+
 describe('documents.missingLinks', () => {
   it("answers the read document's links to files that don't exist", async () => {
     const { handlers, id } = setup({ '/d/plan.md': '[here](notes.md) [gone](gone.md) [web](https://example.com)\n', '/d/notes.md': 'x' });

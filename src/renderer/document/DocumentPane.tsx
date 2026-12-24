@@ -32,6 +32,7 @@ import { useCsvTable } from './useCsvTable';
 import { diffOutline } from './diff-model';
 import { useDiff } from './useDiff';
 import { useJsonTree } from './useJsonTree';
+import { anchorLine } from './anchor-line';
 import { useRenderedHtml } from './useRenderedHtml';
 import { afterToggleSource, afterToggleSplit, shownView, viewForEditing, type SingleView, type ViewToggle } from './view-modes';
 import type { EditRequest, FindRequest } from './requests';
@@ -76,7 +77,8 @@ export interface DocumentPaneProps {
   /** `findRequest` was taken. */
   onFindShown?: (() => void) | undefined;
   onAnchorShown: () => void;
-  onLink: (href: string, options: { background: boolean }) => void;
+  /** `unsaved`: the text has edits main hasn't seen, which may be why it doesn't know the link. */
+  onLink: (href: string, options: { background: boolean; unsaved: boolean }) => void;
   onResolveImage: (src: string) => Promise<ImageResult>;
   onHistory: (direction: 'back' | 'forward') => void;
   /** Where to be once shown (a tab waking up, or back in its history). */
@@ -915,6 +917,24 @@ export function DocumentPane({
     onFindShown?.();
   }, [findRequest, ready !== null]);
 
+  // In the source view an anchor is the line its heading is on (#175), as a render of the text finds it.
+  useEffect(() => {
+    if (!pendingAnchor || view !== 'source' || !client || !format) return;
+    const text = documentHandle.current?.sourceText();
+    if (text === null || text === undefined) return;
+    const controller = new AbortController();
+    void client
+      .markdown(text, { format, signal: controller.signal })
+      .then(({ outline }) => {
+        if (controller.signal.aborted) return;
+        const line = anchorLine(text, outline, pendingAnchor.anchor);
+        if (line !== null) documentHandle.current?.goToLine(line);
+        onAnchorShown();
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [pendingAnchor, view, client, format, onAnchorShown]);
+
   // An anchor waits until the rendered view has content to scroll to.
   useEffect(() => {
     if (!pendingAnchor || view === 'source' || !rendered) return;
@@ -1075,7 +1095,7 @@ export function DocumentPane({
           wrap={wrap}
           follow={follow}
           onFollowEnded={endFollow}
-          onLink={onLink}
+          onLink={(href, { background }) => onLink(href, { background, unsaved: dirty })}
           onLinkShown={onLinkShown}
           onContextMenu={menu}
           onCopyCode={copyCode}

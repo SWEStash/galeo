@@ -16,7 +16,7 @@ import type { Hash } from '../../core/documents/read';
 import type { ChainedHash } from '../../core/documents/incremental';
 import { UNKNOWN_DOCUMENT, type ReadReply } from '../../shared/documents';
 import { fileName } from '../../shared/paths';
-import { workerFormat } from '../../shared/formats';
+import { workerFormat, type FormatId } from '../../shared/formats';
 import type { Handlers } from '../ipc/register';
 
 type DocumentChannels =
@@ -85,6 +85,13 @@ export function documentHandlers(deps: {
   // Each tab's last read of a file, running or waiting: the next waits for it, so they never overlap (ADR-033).
   const lastRead = new Map<string, Promise<unknown>>();
 
+  /** Keeps a document's text for its links, the only ones the page may follow; logs, data and texts too large to render have none. */
+  const keepLinks = (id: string, window: number, path: string, { format, text, size }: { format: FormatId; text: string; size: number }) => {
+    const article = workerFormat(format);
+    if (article && size <= (FORMATS[format].renderMaxBytes ?? Infinity)) links.remember(id, window, path, text, article);
+    else links.forget(id);
+  };
+
   const read = async (id: string, window: number, path: string, encoding: WhatwgEncoding | null, held: string | null): Promise<ReadReply> => {
     // The identity is taken first: a change during the read then shows as a change afterwards.
     await reads.remember(id, path);
@@ -104,14 +111,9 @@ export function documentHandlers(deps: {
       counted.set(id, path);
       opened(path, window);
     }
-    // Only the text main read itself defines which links the page may follow. Only rendered
-    // articles (Markdown, MDX) have links; nothing else is kept.
-    const article = content.state === 'ready' ? workerFormat(content.format) : null;
-    if (content.state === 'ready' && article && content.size <= (FORMATS[content.format].renderMaxBytes ?? Infinity)) {
-      links.remember(id, window, path, content.text, article);
-    } else {
-      links.forget(id);
-    }
+    // Only the file's text, as main read or saved it, defines which links the page may follow.
+    if (content.state === 'ready') keepLinks(id, window, path, content);
+    else links.forget(id);
     return content;
   };
 
@@ -148,12 +150,18 @@ export function documentHandlers(deps: {
       if (!record || record.kind === 'settings') throw new Error(UNKNOWN_DOCUMENT);
       if (!grants.allows(id, window, record.path)) return { kind: 'refused', reason: 'not-editable' };
       if (!input.spend(window)) return { kind: 'refused', reason: 'no-input' };
+      // The tab may move to another file while this one is written.
+      const { path } = record;
       const result = await saveDocument(
         { fs, decode, hash },
-        { path: record.path, text, base, encoding: records.encoding(id, window) ?? undefined, shape: reads.shapeOf(id, record.path) },
+        { path, text, base, encoding: records.encoding(id, window) ?? undefined, shape: reads.shapeOf(id, path) },
       );
       // The file's new identity, before the watcher reports the write: our own save isn't a change on disk.
-      if (result.kind === 'saved') await reads.remember(id, record.path);
+      if (result.kind === 'saved') {
+        await reads.remember(id, path);
+        // The file's links are now the saved text's: the page doesn't read its own save back.
+        keepLinks(id, window, path, { format: detectFormat(path), text, size: Buffer.byteLength(text) });
+      }
       return result;
     },
     // Ticking a task box while reading (ADR-031): the reader's input, a line main's own parse shows

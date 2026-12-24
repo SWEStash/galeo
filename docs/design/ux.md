@@ -309,6 +309,12 @@ so in the status bar. Leaving edit mode closes the replace row and keeps find op
   path comes back on the next frame. A long target is cut in the middle, never inside a web address's host.
   With the status bar hidden, a label in the document's bottom-left corner shows it. A link that would open
   nothing shows nothing. Not announced: the link is; its own title stays its tooltip.
+- (v0.13) **Following a link in the source.** In a Markdown file's source view and in edit mode, Ctrl+click
+  (Cmd on macOS) on a link's target (the `(url)`, a definition's, an autolink or a bare URL) follows it: web
+  and mail links go to their app, a file opens in a new background tab, `#anchor` moves to its line. With the key held,
+  the target under the pointer is underlined and the status bar shows where it leads. A plain click only
+  places the cursor; Ctrl+click anywhere else, a link's text included, adds one in edit mode. Main knows
+  the links of the file as saved (SR-04), so for one just written the status bar says to save first.
 - `http(s)`/`mailto` links → open in the system browser/mail client. First time per profile, a
   one-line hint appears in the status bar ("External links open in your browser"); no dialog.
   Only links actually present in the document can be opened (ADR-004). **Burst guard**: if one
@@ -723,7 +729,8 @@ the native menu on the active tab.
 | Compare with last commit / last look (v0.12) | palette; the status bar's change count | F20, ADR-040 |
 | Add the next match / every match as cursors (v0.2) | Ctrl+D / Ctrl+Shift+L | Edit mode |
 | Add a cursor above / below (v0.2) | Shift+Alt+↑ / Shift+Alt+↓ | Edit mode. Ctrl+Alt+↑/↓ is GNOME's (workspaces); these keys were CodeMirror's copy line up/down, which is left out |
-| Add a cursor / a column of cursors (v0.2) | Ctrl+click / Alt+drag | Edit mode; Esc goes back to one cursor |
+| Add a cursor / a column of cursors (v0.2) | Ctrl+click / Alt+drag | Edit mode; Esc goes back to one cursor. (v0.13) On a link's target Ctrl+click follows it instead (F11) |
+| Follow a link in the source (v0.13) | Ctrl+click | Source view and edit mode, on the link's target (F11) |
 | Indent / un-indent (v0.6) | Tab / Shift+Tab | Edit mode only (reading, Tab moves the focus). Tab adds the file's indent at the cursor (a tab, or its 2- or 4-space step, 2 when nothing is indented yet), or one level on every selected line |
 | Leave the editor with the keyboard (v0.6) | Esc then Tab; Ctrl+M (Control+M on macOS: CodeMirror's Shift+Option+M types a character there) | Edit mode (WCAG 2.1.2). Esc gives Tab back to the focus for 2 s; Ctrl+M switches Tab between indenting and moving the focus until pressed again. With the find bar open the first Esc closes it. The editor's description says so to screen readers |
 | Widen / narrow / reset reader width (v0.3) | Alt++ or Alt+= / Alt+- / Alt+0 | Per tab, like zoom (Ctrl); 8 ch steps, 40–200 ch; rendered Markdown and text only |

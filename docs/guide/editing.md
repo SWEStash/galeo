@@ -25,6 +25,8 @@ galeo opens every file for reading; editing is a mode you turn on per tab.
 - **Several cursors**: Ctrl+D adds the next match of the selection, Ctrl+Shift+L every match;
   Shift+Alt+↑/↓ adds a cursor above or below; Ctrl+click adds one where you click, and Alt+drag
   puts one on each line it crosses. Typing goes to all of them; Esc goes back to one.
+- **Follow a link**: Ctrl+click its target, the URL itself, here or in the source view (Cmd+click on macOS). A
+  file opens in a new tab. A link you just wrote needs saving first.
 - **Tab** indents: at the cursor it adds the file's own indent (a tab, or its two or four spaces);
   with lines selected it indents them all. **Shift+Tab** takes one level off. To move the focus
   out of the editor with the keyboard, press **Esc** then **Tab**, or **Ctrl+M** (Control+M on
