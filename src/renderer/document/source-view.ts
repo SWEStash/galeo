@@ -27,11 +27,17 @@ import { sourceHighlight, sourceTheme } from './source-theme';
 import { changeLines, markLines, markNotedLines } from './change-lines';
 import type { ChangedRanges } from './change-ranges';
 import { indentUnitOf } from './indent';
+import { sourceLinks } from './source-links';
 import { flipTaskBox } from '../../shared/markdown/task-box';
 import { diffSpan } from './text-diff';
 
 /** `markdown` and `log` are built in; any other name is a grammar from `@codemirror/language-data`. */
 export type SourceLanguage = 'markdown' | 'log' | (string & {}) | null;
+
+export interface LinkListener {
+  follow: (href: string) => void;
+  show: (href: string | null) => void;
+}
 
 export interface FindOptions {
   caseSensitive: boolean;
@@ -86,6 +92,11 @@ export interface SourceView {
   text(): string;
   /** Calls `listener` after each edit of the reader's (never for new text from the file). */
   onEdit(listener: () => void): () => void;
+  /**
+   * Markdown's links (#175): `follow` gets a Ctrl+clicked one's href, `show` the one under the pointer with
+   * the key held, null once left. One listener at a time.
+   */
+  onLink(listener: LinkListener): () => void;
   /** The YAML or TOML outline of the text as it is now; empty for other languages. */
   outline(): OutlineEntry[];
   /** Calls `listener` with the outline when the grammar arrives and as the text changes. */
@@ -229,6 +240,7 @@ export function createSourceView(options: {
   let spellCheck = false;
   const edit = () => view.dispatch({ effects: mode.reconfigure(editing(view.state.doc, vimKeys, spellCheck)) });
   const editListeners = new Set<() => void>();
+  let linkListener: LinkListener | null = null;
   const outlineListeners = new Set<(entries: OutlineEntry[]) => void>();
   let outlineTimer: ReturnType<typeof setTimeout> | undefined;
   const findCap = options.findCap ?? FIND_CAP;
@@ -260,6 +272,7 @@ export function createSourceView(options: {
         highlightActiveLineGutter(),
         keymap.of(standardKeymap),
         sourceLook(options.language),
+        options.language === 'markdown' ? sourceLinks({ follow: (href) => linkListener?.follow(href), show: (href) => linkListener?.show(href) }) : [],
         wrapping.of(options.wrap ? EditorView.lineWrapping : []),
         // The find bar is the app's own; CodeMirror only highlights and selects the matches.
         search({ createPanel: () => ({ dom: Object.assign(document.createElement('div'), { hidden: true }) }) }),
@@ -398,6 +411,12 @@ export function createSourceView(options: {
     onEdit(listener) {
       editListeners.add(listener);
       return () => editListeners.delete(listener);
+    },
+    onLink(listener) {
+      linkListener = listener;
+      return () => {
+        if (linkListener === listener) linkListener = null;
+      };
     },
     setWrap(wrap) {
       view.dispatch({ effects: wrapping.reconfigure(wrap ? EditorView.lineWrapping : []) });

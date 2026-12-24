@@ -3,6 +3,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { appDirs, launchApp, removeTempHome, tempHome } from '../helpers/launch';
+import { pressInMain } from '../helpers/keys';
 import { saveFile } from '../helpers/save';
 
 const index = path.resolve(import.meta.dirname, '../fixtures/docs/links/index.md');
@@ -370,5 +371,121 @@ test('with the status bar hidden, a link\'s target shows in the document\'s bott
   } finally {
     await close();
     removeTempHome(home);
+  }
+});
+
+const SOURCE = `# Source
+
+[File](sub/next.md) and [Down](#far-below) and https://example.org/bare now
+
+Plain words here.
+${'\nfiller\n'.repeat(80)}
+## Far below
+
+The end.
+`;
+
+for (const mode of ['the source view', 'edit mode'] as const) {
+  test(`in ${mode}, Ctrl+click on a link's target follows it, and a plain click doesn't (#175)`, async () => {
+    const dir = tempHome();
+    const file = path.join(dir, 'source.md');
+    mkdirSync(path.join(dir, 'sub'));
+    writeFileSync(file, SOURCE);
+    writeFileSync(path.join(dir, 'sub', 'next.md'), '# Next\n');
+    const { app, window, close } = await launchApp(['--', file], { env });
+    try {
+      const shown = window.locator('[data-testid="tab-panel"][data-active="true"] [data-testid="document"]');
+      await expect(shown.locator('h1')).toHaveText('Source');
+      if (mode === 'edit mode') await pressInMain(app, window, 'E');
+      else await window.keyboard.press('ControlOrMeta+U');
+      const url = (text: string) => shown.locator('.cm-line').getByText(text, { exact: true });
+      const place = (text: string) => url(text).boundingBox().then((box) => ({ x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }));
+      const target = window.getByTestId('link-target');
+      const followable = shown.locator('.cm-followable');
+      await expect(url('sub/next.md')).toBeVisible();
+
+      // Without the key: nothing is marked, and a click only places the cursor.
+      await url('sub/next.md').click();
+      await expect(followable).toHaveCount(0);
+      await expect(window.getByRole('tab')).toHaveCount(1);
+
+      // The key marks the target the pointer is already on, and letting go clears it.
+      await window.keyboard.down('ControlOrMeta');
+      await expect(followable).toHaveText('sub/next.md');
+      await expect(target).toHaveText(path.join(dir, 'sub', 'next.md'));
+      await window.keyboard.up('ControlOrMeta');
+      await expect(followable).toHaveCount(0);
+      await expect(target).toHaveCount(0);
+
+      // A file opens in a new tab; this one stays.
+      await url('sub/next.md').click({ modifiers: ['ControlOrMeta'] });
+      await expect(window.getByRole('tab')).toHaveCount(2);
+      await expect(window.getByRole('tab', { selected: true })).toContainText('source.md');
+      expect(await shown.locator('.cm-cursor').count()).toBeLessThanOrEqual(1);
+
+      // A bare URL goes to the browser.
+      const line = (await shown.locator('.cm-line', { hasText: 'example.org' }).evaluate((element) => {
+        const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const at = node.textContent!.indexOf('example.org');
+          if (at < 0) continue;
+          const range = element.ownerDocument.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 11);
+          const { x, y, width, height } = range.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        }
+        return null;
+      }))!;
+      await window.keyboard.down('ControlOrMeta');
+      await window.mouse.click(line.x, line.y);
+      await expect.poll(() => opened(app)).toEqual(['https://example.org/bare']);
+
+      // An anchor moves to its heading's line.
+      const down = await place('#far-below');
+      await window.mouse.click(down.x, down.y);
+      await window.keyboard.up('ControlOrMeta');
+      await expect(shown.locator('.cm-line', { hasText: '## Far below' })).toBeInViewport();
+      await expect(window.getByRole('tab')).toHaveCount(2);
+    } finally {
+      await close();
+      removeTempHome(dir);
+    }
+  });
+}
+
+test('in edit mode Ctrl+click elsewhere adds a cursor, and a link just written is followed once saved (#175)', async () => {
+  const dir = tempHome();
+  const file = path.join(dir, 'source.md');
+  writeFileSync(file, '# Source\n\n[File](next.md)\n\nPlain words here.\n\n');
+  writeFileSync(path.join(dir, 'other.md'), '# Other\n');
+  const { app, window, close } = await launchApp(['--', file], { env });
+  try {
+    const shown = window.locator('[data-testid="tab-panel"][data-active="true"] [data-testid="document"]');
+    await expect(shown.locator('h1')).toHaveText('Source');
+    await pressInMain(app, window, 'E');
+    const cursors = shown.locator('.cm-cursor');
+    await shown.locator('.cm-line', { hasText: 'Plain words' }).click();
+    await expect(cursors).toHaveCount(1);
+    // On a link's text, not its target.
+    await shown.locator('.cm-line', { hasText: 'File' }).click({ modifiers: ['ControlOrMeta'], position: { x: 14, y: 8 } });
+    await expect(cursors).toHaveCount(2);
+    await expect(window.getByRole('tab')).toHaveCount(1);
+
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('ControlOrMeta+End');
+    await window.keyboard.type('[New](other.md)');
+    const target = shown.locator('.cm-line').getByText('other.md', { exact: true });
+    await target.click({ modifiers: ['ControlOrMeta'] });
+    await expect(window.getByTestId('status-message')).toHaveText('Save the file first to follow this link');
+    await expect(window.getByRole('tab')).toHaveCount(1);
+    await pressInMain(app, window, 'S');
+    await expect(window.getByTestId('status-message')).toHaveText('Saved');
+    await target.click({ modifiers: ['ControlOrMeta'] });
+    await expect(window.getByRole('tab')).toHaveCount(2);
+    await expect(window.getByRole('tab').nth(1)).toContainText('other.md');
+  } finally {
+    await close();
+    removeTempHome(dir);
   }
 });

@@ -819,6 +819,16 @@ export function DocumentView({
     if (!sourceReady || !sourceView) return;
     return sourceView.onEdit(() => editListener.current?.());
   }, [sourceReady, view]);
+  // Ctrl+click in the source (#175): a file opens in a new tab, as it does from the rendered view with Ctrl,
+  // so an edit in progress stays where it is; a place in this document scrolls to it.
+  useEffect(() => {
+    const sourceView = host().source;
+    if (!sourceReady || !sourceView) return;
+    return sourceView.onLink({
+      follow: (href) => linkListener.current?.(href, { background: !href.startsWith('#') }),
+      show: (href) => shownLinkListener.current?.(href),
+    });
+  }, [sourceReady, view]);
 
   useLayoutEffect(() => {
     if (!waking || !initialPosition) return;

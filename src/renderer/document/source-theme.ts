@@ -36,6 +36,8 @@ export const sourceTheme = EditorView.theme({
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     background: 'color-mix(in srgb, var(--galeo-color-focus) 30%, transparent)',
   },
+  // A link's target with Ctrl held (#175): a click follows it.
+  '.cm-followable': { cursor: 'pointer', textDecoration: 'underline' },
   '.cm-searchMatch': { backgroundColor: 'var(--galeo-color-mark)' },
   '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--galeo-color-mark-current)', color: '#1f2328' },
 });
