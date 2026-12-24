@@ -102,6 +102,11 @@ describe('document channel arguments (SR-11)', () => {
     }
   });
 
+  it('documents.contextMenu takes the link under the click, bounded', () => {
+    expect(accepts('documents.contextMenu', [ID, { tree: false, rich: true, link: 'next.md' }])).toBe(true);
+    for (const link of ['', 'a'.repeat(8193), 1]) expect(accepts('documents.contextMenu', [ID, { tree: false, rich: true, link }])).toBe(false);
+  });
+
   it('documents.contextMenu takes an id and whether a JSON tree shows, nothing else', () => {
     expect(accepts('documents.contextMenu', [ID, { tree: true, rich: false }])).toBe(true);
     for (const bad of [[ID], [ID, {}], [ID, { tree: 'yes' }], [ID, { tree: true, path: '/etc/passwd' }]]) expect(accepts('documents.contextMenu', bad)).toBe(false);

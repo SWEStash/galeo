@@ -300,7 +300,9 @@ so in the status bar. Leaving edit mode closes the replace row and keeps find op
   Collapse all and Copy JSON path, on rendered Markdown Copy as rich text and Export to PDF…, then Open with default
   app, Reveal in Files and Copy path. The page tells main only whether a tree or rendered Markdown
   shows; each choice runs as its key does. (v0.10) With spell check on, a misspelt word's
-  suggestions and Add to dictionary come first (F12).
+  suggestions and Add to dictionary come first (F12). (v0.13) On a link, **Copy link** comes first, above a
+  line: a web or mail link's URL as written, a file link's absolute path with any `#anchor`; a link within
+  the document has none.
 - `http(s)`/`mailto` links → open in the system browser/mail client. First time per profile, a
   one-line hint appears in the status bar ("External links open in your browser"); no dialog.
   Only links actually present in the document can be opened (ADR-004). **Burst guard**: if one

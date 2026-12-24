@@ -7,4 +7,6 @@ export interface MenuItem {
   checked?: boolean;
   /** Its entries, shown beside it; its own `id` is never chosen. */
   submenu?: readonly MenuItem[];
+  /** A line under it, before the next entry. */
+  lineAfter?: boolean;
 }

@@ -2,7 +2,7 @@ import type { LinkTarget } from '../../shared/contracts';
 import type { FollowResult, HistoryResult, ImageResult } from '../../shared/documents';
 import type { WorkerFormat } from '../../shared/formats';
 import type { References } from '../../shared/markdown/references';
-import { classifyLink, type LinkContext } from '../links/classify';
+import { classifyLink, type LinkContext, type ResolvedLink } from '../links/classify';
 import type { ExternalOpenLimiter } from '../links/limiter';
 import { FsError, isMissing, type FileSystem, type OsShell, type TaskRunner } from '../ports';
 import { IMAGE_MAX_BYTES, imageTypeOf, type ImageGrants } from './images';
@@ -56,6 +56,16 @@ export class DocumentLinks {
    */
   remember(id: string, window: number, path: string, text: string, format: WorkerFormat): void {
     if (this.deps.records.get(id, window)?.path === path) this.reads.set(id, { path, text, format });
+  }
+
+  /**
+   * Where a link of the document leads, exactly as following it would find: nothing opens, and no input
+   * is spent. Null for a link main didn't read in the document.
+   */
+  async target(id: string, window: number, href: string): Promise<ResolvedLink | null> {
+    const found = await this.references(id, window);
+    if (!found || found === 'unavailable' || !found.references.links.includes(href)) return null;
+    return classifyLink(href, { ...this.deps, documentPath: found.record.path });
   }
 
   /** With `background`, a local link opens in a new tab after the active one (after this one, in its group, if it has one); this tab stays put. */

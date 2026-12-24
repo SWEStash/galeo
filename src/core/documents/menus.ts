@@ -1,6 +1,7 @@
 import { ACCENTS } from '../../shared/accents';
 import { DOCUMENT_MENU_CHOICES, GROUP_MENU_CHOICES, TAB_MENU_CHOICES, type DocumentMenuChoice, type DocumentMenuContext, type GroupMenuChoice, type TabMenuChoice } from '../../shared/contracts/ipc';
 import { UNKNOWN_DOCUMENT } from '../../shared/documents';
+import type { ResolvedLink } from '../links/classify';
 import { canOpenWithDefaultApp } from '../links/open-with';
 import type { Clipboard, FileSystem, MenuItem, OsShell } from '../ports';
 import type { TabRegistry } from '../tabs/registry';
@@ -26,6 +27,15 @@ interface DocumentMenusDeps {
   respell: (window: number, text: string) => void;
   /** Adds a word to the user's dictionary. */
   learn: (word: string) => void;
+  /** Where a link of the tab's document leads; null for a link the document doesn't have. */
+  link: (id: string, window: number, href: string) => Promise<ResolvedLink | null>;
+}
+
+/** What Copy link copies (#173): a web or mail link as written, a file's absolute path with any anchor; null offers no entry. */
+function copiedLink(href: string, target: ResolvedLink | null): string | null {
+  if (target?.kind === 'external') return href;
+  if (target?.kind === 'file') return target.anchor ? `${target.path}#${target.anchor}` : target.path;
+  return null;
 }
 
 /** The spelling entries' ids: a suggestion by its place, and Add to dictionary. */
@@ -50,14 +60,14 @@ export class DocumentMenus {
   }
 
   /**
-   * The document's own menu (UX F11): Back and Forward with history, Find…, Reload, Edit (main's own
+   * The document's own menu (UX F11): Copy link first on a link, then Back and Forward with history, Find…, Reload, Edit (main's own
    * capability, on the shown tab) or Save while editing, a JSON tree's entries, Add note where the view
    * takes notes (ADR-041), then open it with the
    * default app (only for plain, non-executable files, SR-05), reveal it, or copy its path. Main acts
    * on Edit and the file entries itself, checking the file again when the choice comes back; the
    * other choices go back to the page, which runs their commands.
    */
-  async document(id: string, window: number, { tree, rich, note = false }: DocumentMenuContext): Promise<DocumentMenuChoice | null> {
+  async document(id: string, window: number, { tree, rich, note = false, link }: DocumentMenuContext): Promise<DocumentMenuChoice | null> {
     const tab = this.deps.tabs.get(id, window);
     if (!tab) throw new Error(UNKNOWN_DOCUMENT);
     const history = this.deps.tabs.history(id, window);
@@ -65,7 +75,9 @@ export class DocumentMenus {
     // Spell check (#52): the word Chromium found under the right-click, in edit mode only.
     const found = editing ? this.deps.spelling(window) : null;
     const spelling = found?.word ? found : null;
+    const copied = link === undefined ? null : copiedLink(link, await this.deps.link(id, window, link));
     const choice = await this.deps.showMenu(window, [
+      ...(copied === null ? [] : [{ id: 'copy-link', label: 'Copy link', lineAfter: true }]),
       ...(spelling
         ? [
             ...(spelling.suggestions.length > 0
@@ -107,6 +119,10 @@ export class DocumentMenus {
     }
     if (spelling && choice === 'learn') {
       this.deps.learn(spelling.word);
+      return null;
+    }
+    if (choice === 'copy-link') {
+      if (copied !== null) this.deps.clipboard.writeText(copied);
       return null;
     }
     if (choice === 'open-default') {

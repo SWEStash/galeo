@@ -237,6 +237,7 @@ function start(initialMode: StartupMode): void {
     },
     respell: (windowId, text) => webContents.fromId(windowId)?.replaceMisspelling(text),
     learn: (word) => void session.defaultSession.addWordToSpellCheckerDictionary(word),
+    link: (id, windowId, href) => links.target(id, windowId, href),
   });
   // Real input per window: what lets a request reach beyond the window's own grants (T6).
   const input = new InputCredits(Date.now);

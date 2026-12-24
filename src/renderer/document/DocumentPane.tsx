@@ -3,7 +3,7 @@ import type { VimHooks, VimMode } from '../edit/vim-keys';
 import { exportPdf } from './pdf-export';
 import type { DocumentMenuContext } from '../../shared/contracts/ipc';
 import type { ChosenEncoding, DocumentContent, Recovered } from '../../shared/contracts';
-import type { HeadReason, ImageResult, SaveResult, TaskToggleResult } from '../../shared/documents';
+import { LINK_MAX, type HeadReason, type ImageResult, type SaveResult, type TaskToggleResult } from '../../shared/documents';
 import { DiffDialog } from '../edit/DiffDialog';
 import type { Editor } from '../edit/editors';
 import { workerFormat, type ViewMode } from '../../shared/formats';
@@ -969,7 +969,14 @@ export function DocumentPane({
   }, [onStatus, content.state, ready, view, lines, words, follow, editing, vim, vimMode, dirty, changesNote, takesNotes, notes.notes.length, compare, render.tasks, tabular, separatorChoice, shownTable?.table, header, renderable, splittable, wrap, outlined, outlineOpen, views?.follow]);
 
   // Ready content is always shown: no document means the content is a state of its own.
-  const menu = () => onContextMenu({ tree: treeModel !== null && view === 'rendered', rich: article && view !== 'source', note: notable });
+  const menu = (link?: string) =>
+    onContextMenu({
+      tree: treeModel !== null && view === 'rendered',
+      rich: article && view !== 'source',
+      note: notable,
+      // Main refuses one longer than it follows, which would cost the whole menu.
+      ...(link && link.length <= LINK_MAX ? { link } : {}),
+    });
   const menuNow = useLatest(menu);
   useEffect(() => {
     if (menuRequest > 0 && documentHandle.current?.takeSpellingClick()) menuNow.current();
