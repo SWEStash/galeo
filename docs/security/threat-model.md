@@ -610,10 +610,11 @@ reader's own click or key.
 on the absolute entries of `PATH` only, run without a shell, in the file's folder, as
 `git -c core.fsmonitor=false -c protocol.allow=never --no-pager show HEAD:./<file name>`, with
 `GIT_NO_LAZY_FETCH=1`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `GIT_CONFIG_NOSYSTEM=1` and `LC_ALL=C`, a
-5-second timeout and an 8 MB output cap. No other git command is run; showing a blob runs no hooks and
+5-second timeout and an 8 MB output cap. At most one runs per tab (a repeat call meanwhile gets its result)
+and four per window (the others wait), so a compromised page can't pile up processes. No other git command is run; showing a blob runs no hooks and
 no textconv. No git, not a repository, a file not in `HEAD`, a timeout or the cap each end as a reason
 shown in the status bar, never an error.
-*AC*: unit tests for the arguments and environment; e2e against a test repository, with no repository
+*AC*: unit tests for the arguments, the environment and the limits; e2e against a test repository, with no repository
 and with no `git` on `PATH`.
 
 ## 6. Did we do a good job? Coverage check

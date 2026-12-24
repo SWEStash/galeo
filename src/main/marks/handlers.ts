@@ -3,6 +3,7 @@ import type { TabRegistry } from '../../core/tabs/registry';
 import { UNKNOWN_DOCUMENT, type HeadText } from '../../shared/documents';
 import type { HeadBytes } from '../adapters/git-head';
 import type { Handlers } from '../ipc/register';
+import { limitHead } from './head-limit';
 import type { SeenStore } from './seen-store';
 
 type MarksChannels = 'marks.seen' | 'marks.lastSeen' | 'marks.head';
@@ -20,7 +21,8 @@ export function marksHandlers(deps: {
   /** A new last-seen text of the file was kept: the watch panel's changed state follows (ADR-042). */
   onSeen?: (file: string) => void;
 }): Pick<Handlers, MarksChannels> {
-  const { records, store, head, decode, onSeen } = deps;
+  const { records, store, decode, onSeen } = deps;
+  const head = limitHead(deps.head);
   const fileOf = (id: string, window: number) => {
     const record = records.get(id, window);
     if (!record || record.kind === 'settings') throw new Error(UNKNOWN_DOCUMENT);
@@ -39,7 +41,7 @@ export function marksHandlers(deps: {
     },
     'marks.head': async ([id], event): Promise<HeadText> => {
       const window = event.sender.id;
-      const found = await head(fileOf(id, window));
+      const found = await head(window, id, fileOf(id, window));
       if (found.kind === 'none') return found;
       // Decoded as the tab reads its file: its chosen encoding, or the same detection.
       const decoded = decodeText(found.bytes, decode, records.encoding(id, window) ?? undefined);
