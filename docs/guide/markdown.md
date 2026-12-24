@@ -30,7 +30,8 @@ scroll towards them. A diagram that can't be drawn (a syntax error, or over 200 
 error and its source. A diagram too wide for the column scrolls sideways; its ⤢ button (shown
 on hover, or reached with Tab) opens it in a viewer: + and − or the wheel zoom, drag or the
 arrow keys pan, 0 fits it, 1 shows it at 100 %, Esc closes. Images open in the same viewer: click
-one, or use its ⤢ button (a linked image follows its link on click; icons don't offer it). In dark mode, a diagram that sets
+one, or use its ⤢ button (a linked image follows its link on click; icons don't offer it). When an image's
+description is too long for the viewer's bar, **More** shows all of it and **Less** hides it again. In dark mode, a diagram that sets
 its own colours is drawn as written, on a light panel. In the viewer, **Save as SVG…** or **Save as
 PNG…** saves the diagram where you choose.
 

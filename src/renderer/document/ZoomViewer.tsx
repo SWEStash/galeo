@@ -8,6 +8,7 @@ import { Icon } from '../ui/icons';
 /** One key or button press zooms by this much; the wheel zooms smoothly. */
 const STEP = 1.25;
 const ARROW_PAN = 40;
+const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /**
  * What the viewer shows: a diagram's SVG (the one already checked and drawn in the document; with
@@ -20,7 +21,8 @@ export type ZoomContent = { kind: 'diagram'; svg: string; panel: boolean } | { k
 /**
  * A diagram or image in a full-window viewer: it opens fitted to the window, then zooms (buttons,
  * + and -, the wheel around the pointer) and pans (dragging, the arrow keys). 0 fits it again, 1
- * shows it at its natural size.
+ * shows it at its natural size. A name too long for the bar (alt text is often a full description)
+ * opens below it, wrapped, with More or a click on it.
  */
 export function ZoomViewer({
   content,
@@ -40,6 +42,11 @@ export function ZoomViewer({
   const [view, setView] = useState<View | null>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const keys = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  /** The name doesn't fit the bar. */
+  const [cut, setCut] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const box = () => {
     const { width, height } = viewport.current!.getBoundingClientRect();
@@ -83,6 +90,15 @@ export function ZoomViewer({
     }
     fitted();
   }, [content, fitted]);
+
+  useLayoutEffect(() => {
+    const element = title.current!;
+    const measure = () => setCut(element.scrollWidth > element.clientWidth);
+    const resized = new ResizeObserver(measure);
+    resized.observe(element);
+    measure();
+    return () => resized.disconnect();
+  }, [name]);
 
   // The wheel zooms around the pointer; it must not scroll the page behind.
   useEffect(() => {
@@ -146,9 +162,14 @@ export function ZoomViewer({
           <Dialog className="dialog zoom-viewer-dialog" aria-label={name}>
             <div className="zoom-viewer-body">
               <div className="zoom-viewer-bar">
-                <Heading slot="title" className="zoom-viewer-title">
+                <Heading ref={title} slot="title" className="zoom-viewer-title" data-cut={cut || undefined} onClick={cut ? () => setExpanded(!expanded) : undefined}>
                   {name}
                 </Heading>
+                {cut && (
+                  <Button ref={more} aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
+                    {expanded ? 'Less' : 'More'}
+                  </Button>
+                )}
                 <span className="zoom-viewer-zoom" aria-hidden="true">
                   {view ? `${Math.round(view.scale * 100)} %` : ''}
                 </span>
@@ -182,6 +203,25 @@ export function ZoomViewer({
                   <Icon name="close" />
                 </Button>
               </div>
+              {cut && expanded && (
+                <div
+                  className="zoom-viewer-description"
+                  data-testid="zoom-description"
+                  role="group"
+                  aria-label="Description"
+                  tabIndex={0}
+                  // The arrow keys scroll the text here, not the image.
+                  onKeyDown={(event) => ARROWS.has(event.key) && event.stopPropagation()}
+                  onClick={() => {
+                    // A drag that selected some of the text is not a click on it.
+                    if (!getSelection()?.isCollapsed) return;
+                    setExpanded(false);
+                    more.current?.focus();
+                  }}
+                >
+                  {name}
+                </div>
+              )}
               <div
                 ref={viewport}
                 className="zoom-viewer-viewport"
