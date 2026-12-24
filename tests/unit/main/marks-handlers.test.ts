@@ -59,3 +59,92 @@ describe('marksHandlers', () => {
     expect(await none.handlers['marks.head']([third.id], from(1))).toEqual({ kind: 'none', reason: 'not-repo' });
   });
 });
+
+describe('marks.head limits (SR-19)', () => {
+  /** Each `git show` runs until the test ends it. */
+  function slow() {
+    let n = 0;
+    const records = new TabRegistry(() => `t${++n}`);
+    const runs: { file: string; end: (text: string) => void; fail: () => void }[] = [];
+    const head = (file: string) =>
+      new Promise<HeadBytes>((resolve, reject) => {
+        runs.push({ file, end: (text) => resolve({ kind: 'bytes', bytes: new TextEncoder().encode(text) }), fail: () => reject(new Error('git failed')) });
+      });
+    const handlers = marksHandlers({ records, store: () => null, head, decode });
+    const ask = (id: string, window = 1) => handlers['marks.head']([id], from(window));
+    const files = () => runs.map((run) => run.file);
+    return { records, runs, files, ask };
+  }
+  /** Lets everything that can go on without a run ending do so. */
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('runs one per tab: a repeat call meanwhile gets its result, a later one runs again', async () => {
+    const { records, runs, files, ask } = slow();
+    const { id } = records.open('/r/a.md', 1);
+    const calls = [ask(id), ask(id), ask(id)];
+    await settled();
+    expect(files()).toEqual(['/r/a.md']);
+    runs[0]!.end('one');
+    expect(await Promise.all(calls)).toEqual(Array(3).fill({ kind: 'text', text: 'one' }));
+    const later = ask(id);
+    await settled();
+    expect(files()).toHaveLength(2);
+    runs[1]!.end('two');
+    expect(await later).toEqual({ kind: 'text', text: 'two' });
+  });
+
+  it("gives a tab that moved to another file that file's text, once the first run ends", async () => {
+    const { records, runs, files, ask } = slow();
+    const { id } = records.open('/r/a.md', 1);
+    const first = ask(id);
+    records.navigate(id, 1, { path: '/r/b.md', anchor: null });
+    const second = [ask(id), ask(id)];
+    await settled();
+    expect(files()).toEqual(['/r/a.md']);
+    runs[0]!.end('a');
+    expect(await first).toEqual({ kind: 'text', text: 'a' });
+    await settled();
+    expect(files()).toEqual(['/r/a.md', '/r/b.md']);
+    runs[1]!.end('b');
+    expect(await Promise.all(second)).toEqual(Array(2).fill({ kind: 'text', text: 'b' }));
+  });
+
+  it('runs four in a window at once; the others wait their turn, and another window has its own four', async () => {
+    const { records, runs, files, ask } = slow();
+    const tabs = Array.from({ length: 6 }, (_, i) => records.open(`/r/${i}.md`, 1).id);
+    const calls = tabs.map((id) => ask(id));
+    await settled();
+    expect(files()).toEqual(['/r/0.md', '/r/1.md', '/r/2.md', '/r/3.md']);
+    const elsewhere = ask(records.open('/r/other.md', 2).id, 2);
+    await settled();
+    expect(files().at(-1)).toBe('/r/other.md');
+    runs[2]!.end('2');
+    await settled();
+    expect(files().slice(5)).toEqual(['/r/4.md']);
+    runs[0]!.end('0');
+    await settled();
+    expect(files().slice(5)).toEqual(['/r/4.md', '/r/5.md']);
+    for (const run of runs) run.end('rest');
+    await Promise.all([...calls, elsewhere]);
+  });
+
+  it('frees its place when a run fails', async () => {
+    const { records, runs, files, ask } = slow();
+    const tabs = Array.from({ length: 5 }, (_, i) => records.open(`/r/${i}.md`, 1).id);
+    const calls = tabs.map((id) => ask(id));
+    await settled();
+    expect(files()).toHaveLength(4);
+    runs[0]!.fail();
+    await expect(calls[0]).rejects.toThrow('git failed');
+    await settled();
+    expect(files()).toHaveLength(5);
+    // The tab itself can ask again.
+    runs[1]!.end('1');
+    const again = ask(tabs[0]!);
+    await settled();
+    expect(files().at(-1)).toBe('/r/0.md');
+    for (const run of runs) run.end('rest');
+    expect(await again).toEqual({ kind: 'text', text: 'rest' });
+    await Promise.all(calls.slice(1));
+  });
+});
