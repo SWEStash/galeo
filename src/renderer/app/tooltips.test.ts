@@ -55,4 +55,51 @@ describe('installTooltips', () => {
     vi.advanceTimersByTime(1000);
     expect(tip().hidden).toBe(true);
   });
+
+  // The browser keeps `pointerover` and `pointerout` between two places in a shadow root inside it: only moves reach the page.
+  describe('in a document (a shadow root)', () => {
+    const move = (element: Element) => element.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true }));
+    let heading: Element, link: Element, other: Element;
+    beforeEach(() => {
+      const root = byId('plain').attachShadow({ mode: 'open' });
+      root.innerHTML = '<h1>T</h1><a title="Its own title">Site</a><a title="Another">Next</a>';
+      [heading, link, other] = [...root.children] as [Element, Element, Element];
+    });
+
+    it('shows on moving onto a titled element from inside it, and goes on moving off', () => {
+      move(heading);
+      move(link);
+      vi.advanceTimersByTime(450);
+      expect(tip().hidden).toBe(false);
+      expect(tip().textContent).toBe('Its own title');
+      move(heading);
+      expect(tip().hidden).toBe(true);
+      expect(link.getAttribute('title')).toBe('Its own title');
+    });
+
+    it('goes from one titled element to the next', () => {
+      move(link);
+      vi.advanceTimersByTime(450);
+      move(other);
+      vi.advanceTimersByTime(0);
+      expect(tip().textContent).toBe('Another');
+      expect([link.getAttribute('title'), other.getAttribute('title')]).toEqual(['Its own title', null]);
+    });
+
+    it('waits from the first move, and once a click dismissed it stays away until the pointer comes back', () => {
+      move(link);
+      vi.advanceTimersByTime(300);
+      move(link);
+      vi.advanceTimersByTime(150);
+      expect(tip().hidden).toBe(false);
+      link.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      move(link);
+      vi.advanceTimersByTime(1000);
+      expect(tip().hidden).toBe(true);
+      move(heading);
+      move(link);
+      vi.advanceTimersByTime(450);
+      expect(tip().hidden).toBe(false);
+    });
+  });
 });

@@ -15,6 +15,9 @@ export function installTooltips(root: Document = document): () => void {
   tip.hidden = true;
   root.body.append(tip);
 
+  /** What the pointer is on, if titled; it stays so once its tooltip is dismissed, which then waits for the pointer to come back. */
+  let under: Element | null = null;
+  /** The element whose title is aside. */
   let owner: Element | null = null;
   let text = '';
   let timer = 0;
@@ -47,10 +50,13 @@ export function installTooltips(root: Document = document): () => void {
     tip.style.top = `${Math.round(top)}px`;
   };
 
-  const onOver = (event: PointerEvent) => {
-    const found = event.composedPath().find((node): node is Element => node instanceof Element && (node === owner || (node.getAttribute('title') ?? '') !== ''));
-    if (!found || found === owner) return;
+  /** The pointer is on `path`'s innermost element. */
+  const rest = (path: EventTarget[]) => {
+    const found = path.find((node): node is Element => node instanceof Element && (node === under || (node.getAttribute('title') ?? '') !== '')) ?? null;
+    if (found === under) return;
     hide();
+    under = found;
+    if (!found) return;
     owner = found;
     text = found.getAttribute('title')!;
     found.removeAttribute('title');
@@ -58,21 +64,22 @@ export function installTooltips(root: Document = document): () => void {
     if (!found.hasAttribute('aria-label') && !found.textContent?.trim()) found.setAttribute('aria-label', text);
     timer = window.setTimeout(show, Date.now() - hiddenAt < AGAIN_MS ? 0 : SHOW_MS);
   };
+  const onPointer = (event: PointerEvent) => rest(event.composedPath());
   const onOut = (event: PointerEvent) => {
-    if (!owner) return;
     const next = event.relatedTarget;
-    if (next instanceof Node && (owner.contains(next) || (owner.shadowRoot?.contains(next) ?? false))) return;
-    if (event.composedPath().includes(owner)) hide();
+    if (!(next instanceof Node)) rest([]);
+    else if (under && !under.contains(next) && !under.shadowRoot?.contains(next) && event.composedPath().includes(under)) rest([]);
   };
 
-  root.addEventListener('pointerover', onOver, true);
+  // Moves too: inside a document (a shadow root) the browser keeps the other two from reaching the page.
+  for (const type of ['pointerover', 'pointermove'] as const) root.addEventListener(type, onPointer, true);
   root.addEventListener('pointerout', onOut, true);
   for (const type of ['pointerdown', 'keydown', 'wheel'] as const) root.addEventListener(type, hide, true);
   // The window going to the background, not an element losing focus.
   root.defaultView?.addEventListener('blur', hide);
   return () => {
     hide();
-    root.removeEventListener('pointerover', onOver, true);
+    for (const type of ['pointerover', 'pointermove'] as const) root.removeEventListener(type, onPointer, true);
     root.removeEventListener('pointerout', onOut, true);
     for (const type of ['pointerdown', 'keydown', 'wheel'] as const) root.removeEventListener(type, hide, true);
     root.defaultView?.removeEventListener('blur', hide);

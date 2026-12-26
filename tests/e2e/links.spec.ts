@@ -489,3 +489,28 @@ test('in edit mode Ctrl+click elsewhere adds a cursor, and a link just written i
     removeTempHome(dir);
   }
 });
+
+test("a link's title shows as galeo's tooltip however the pointer gets there, and goes when it leaves (#193)", async () => {
+  const dir = tempHome();
+  const file = path.join(dir, 'targets.md');
+  writeFileSync(file, TARGETS);
+  const { window, close } = await launchApp(['--', file], { env });
+  try {
+    const document = window.getByTestId('document');
+    const heading = document.getByRole('heading', { name: 'Targets' });
+    const link = document.getByRole('link', { name: 'Site' });
+    const tip = window.locator('.galeo-tooltip');
+    for (const from of [heading, window.getByRole('tab')]) {
+      await from.hover();
+      await link.hover();
+      await expect(tip).toBeVisible();
+      await expect(tip).toHaveText('Its own title');
+      await heading.hover();
+      await expect(tip).toBeHidden();
+      await expect(link).toHaveAttribute('title', 'Its own title');
+    }
+  } finally {
+    await close();
+    removeTempHome(dir);
+  }
+});
