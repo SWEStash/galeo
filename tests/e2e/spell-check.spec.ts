@@ -25,11 +25,14 @@ function home({ spell }: { spell?: true } = {}) {
 }
 
 /**
- * Chromium checks text when the editor is idle: right-click again only after a pause. On the Windows
- * runners a test's first launch can mark nothing at all, however long it waits, while its retry marks
- * at once; Platforms tries each test twice, so it shows there as flaky.
+ * Chromium checks text when the editor is idle: right-click again only after a pause.
  */
 const IDLE_CHECK = { timeout: 20_000, intervals: [2_000] };
+/**
+ * How long a typed word gets for its check before a right-click. One that comes at once can cut the check
+ * short; on Windows, whose checker answers from another process, polling that way often never saw a mark.
+ */
+const CHECKED_MS = 1_000;
 // A test waits on up to three such checks, more than the default test timeout under load.
 test.describe.configure({ timeout: 90_000 });
 
@@ -78,6 +81,7 @@ async function startEditing(app: ElectronApplication, window: Page, text = 'I re
 async function menuAfterTyping(app: ElectronApplication, window: Page, word: string) {
   await window.keyboard.press('ControlOrMeta+End');
   await window.keyboard.type(' go ');
+  await window.waitForTimeout(CHECKED_MS);
   return menuFor(app, window, word);
 }
 
@@ -116,6 +120,8 @@ test('Add to dictionary stops marking the word', async () => {
     await window.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => readFileSync(file, 'utf8')).toContain(' go ');
   } finally {
+    // Windows and macOS keep a learnt word in the system's dictionary: left there, a retry would never see it marked.
+    await app.evaluate(({ session }) => void session.defaultSession.removeWordFromSpellCheckerDictionary('tehre')).catch(() => {});
     await close();
     removeTempHome(dir);
   }
