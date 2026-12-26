@@ -20,8 +20,10 @@ export function lockDownBackgroundNetworking(resolverRules: string | null): void
     const say = (what: string) => log.push(`${Math.round(performance.now())} ${what}`);
     for (const event of ['spellcheck-dictionary-initialized', 'spellcheck-dictionary-download-begin', 'spellcheck-dictionary-download-success', 'spellcheck-dictionary-download-failure']) (created as unknown as NodeJS.EventEmitter).on(event, (_e: unknown, code: string) => say(`${event} ${code}`));
     say(`session-created langs=${created.getSpellCheckerLanguages().join()} available=${created.availableSpellCheckerLanguages.length}`);
-    created.setSpellCheckerLanguages([]);
-    created.setSpellCheckerEnabled(false);
+    if (process.env['GALEO_DIAG'] !== 'plain') {
+      created.setSpellCheckerLanguages([]);
+      created.setSpellCheckerEnabled(false);
+    }
     created.setSpellCheckerDictionaryDownloadURL('galeo://app/no-dictionaries/');
   });
 }

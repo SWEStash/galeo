@@ -67,6 +67,7 @@ export class SpellChecker {
     // Without its dictionary Chromium would try to download one: stay off.
     if (platform === 'linux' && !installed) return;
     this.on = true;
+    if (process.env['GALEO_DIAG'] === 'plain') return;
     if (platform === 'linux') this.session.setSpellCheckerLanguages(['en-US']);
     // macOS picks the languages itself; Windows checks the system's languages that it offers.
     if (platform === 'win32') {

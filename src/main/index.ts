@@ -484,7 +484,8 @@ function start(initialMode: StartupMode): void {
    */
   const wantSpellCheck = (wanted: boolean) => {
     if (!wanted) return;
-    void app.whenReady().then(() => {
+    void app.whenReady().then(async () => {
+      if (process.env['GALEO_DIAG'] === 'late') await new Promise((done) => setTimeout(done, 1500));
       spellChecker ??= new SpellChecker(session.defaultSession, { platform: process.platform, installed: dictionaryInstalled, systemLanguages: app.getPreferredSystemLanguages() });
       spellChecker.want(true);
     });

@@ -2,8 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { pressInMain } from '../helpers/keys';
-import { execSync } from 'node:child_process';
-import { appDirs, launchApp, removeTempHome, tempHome } from '../helpers/launch';
+import { appDirs, killApp, launchApp, removeTempHome, tempHome } from '../helpers/launch';
 import { saveFile } from '../helpers/save';
 
 // Spell check in edit mode (#52): off by default; on, misspelt words get suggestions and Add to
@@ -154,45 +153,33 @@ test('with spell check on, only the editor is checked: not the page while readin
   }
 });
 
-const REMEDIES = ['same languages again', 'none, then languages', 'off, then on', 'reload the page'] as const;
+const VARIANTS = ['control', 'tehre', 'wait', 'late', 'plain'] as const;
 for (const slot of [1, 2, 3]) test(`diag spelling ${slot}`, async () => {
-  test.setTimeout(900_000);
-  for (let launch = 1; launch <= 7; launch++) {
+  test.setTimeout(1_500_000);
+  const tally: Record<string, string> = {};
+  for (let round = 1; round <= Number(process.env["ROUNDS"] ?? 20); round++) for (const variant of VARIANTS) {
     const { dir, file } = home({ spell: true });
-    const { app, window, close } = await launchApp(['--', file], { home: dir, env: { GALEO_TEST_MENU_CHOICE: 'none' } });
+    const text = variant === 'tehre' ? 'I recieve tehre mail' : 'I recieve mail';
+    writeFileSync(file, `${text}\n`);
+    const { app, window, close } = await launchApp(['--', file], { home: dir, env: { GALEO_TEST_MENU_CHOICE: 'none', GALEO_DIAG: variant } });
     try {
-      await startEditing(app, window);
-      const marks = async (ms: number) => {
-        const start = Date.now();
-        while (Date.now() - start < ms) {
-          if ((await menuAfterTyping(app, window, 'recieve'))?.includes('Add to dictionary')) return Date.now() - start;
-          await window.waitForTimeout(700);
-        }
-        return null;
-      };
-      const say = (what: string) => console.log(`DIAG ${slot}.${launch} ${what}`);
-      const log = () => app.evaluate(({ session, app: a }) => `${JSON.stringify((globalThis as { __spell?: string[] }).__spell)} langs=${session.defaultSession.getSpellCheckerLanguages().join()} on=${session.defaultSession.isSpellCheckerEnabled()} pref=${a.getPreferredSystemLanguages().join()} en=${session.defaultSession.availableSpellCheckerLanguages.filter((l) => l.startsWith('en')).join()} now=${Math.round(performance.now())}`);
-      const first = await marks(8000);
-      say(`first: ${first === null ? 'NOTHING' : `${first} ms`}`);
-      say(await log());
-      if (first !== null) continue;
-      if (process.platform === 'win32') say(`hosts: ${execSync('tasklist', { encoding: 'utf8' }).split('\n').filter((l) => /spell/i.test(l)).join('|') || 'none'}`);
-      for (const remedy of REMEDIES) {
-        if (remedy === 'reload the page') { await window.reload(); await window.waitForTimeout(1500); if (!(await editor(window).isVisible())) await pressInMain(app, window, 'E'); await window.waitForTimeout(500); }
-        else await app.evaluate(async ({ session }, how) => {
-          const s = session.defaultSession; const langs = s.getSpellCheckerLanguages();
-          if (how === 'none, then languages') { s.setSpellCheckerLanguages([]); await new Promise((r) => setTimeout(r, 200)); }
-          if (how === 'off, then on') { s.setSpellCheckerEnabled(false); await new Promise((r) => setTimeout(r, 200)); s.setSpellCheckerEnabled(true); return; }
-          s.setSpellCheckerLanguages(langs);
-        }, remedy);
-        const after = await marks(5000).catch((e: Error) => `error ${e.message.slice(0, 80)}`);
-        say(`${remedy}: ${after ?? 'nothing'}`);
-        if (after !== null) break;
+      if (variant === 'wait' || variant === 'late') { await expect(shownDocument(window).locator('p')).toHaveText(text); await window.waitForTimeout(2500); }
+      const now = () => app.evaluate(() => Math.round(performance.now()));
+      const editAt = await now();
+      await startEditing(app, window, text);
+      const start = Date.now();
+      let found: number | null = null;
+      while (found === null && Date.now() - start < 5000) {
+        if ((await menuAfterTyping(app, window, variant === 'tehre' ? 'tehre' : 'recieve'))?.includes('Add to dictionary')) found = Date.now() - start;
+        else await window.waitForTimeout(500);
       }
-      say(await log());
+      tally[variant] = (tally[variant] ?? '') + (found === null ? 'X' : found > 1000 ? 's' : '.');
+      if (found === null) console.log(`DIAG ${slot}.${round} ${variant} NOTHING edit=${editAt} ${await app.evaluate(() => JSON.stringify((globalThis as { __spell?: string[] }).__spell))}`);
     } finally {
+      await killApp(app);
       await close();
-      removeTempHome(dir);
+      try { removeTempHome(dir); } catch { /* still held */ }
     }
   }
+  for (const [variant, marks] of Object.entries(tally)) console.log(`DIAG tally ${slot} ${variant.padEnd(8)} ${marks}`);
 });
