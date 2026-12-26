@@ -535,6 +535,32 @@ th {
 th:not([align]) {
   text-align: start;
 }
+/* A crowded table stays readable (#195; tables.ts marks the parts): short tokens stay whole, long ones wrap
+   within a limit, a column of text keeps a least width, and only then does the table scroll. A printed page
+   can't scroll: it has its own rules below. A `ch` is a digit's width: exact in the code font, about 4/3
+   of a character of prose. */
+@media screen {
+  [data-galeo-token='short'] {
+    white-space: nowrap;
+  }
+  [data-galeo-token='long'] {
+    display: inline-block;
+    width: max-content;
+    max-width: 32ch;
+    overflow-wrap: anywhere;
+    baseline-source: first;
+  }
+  a[data-galeo-token='long'] {
+    max-width: 24ch; /* about 32 characters */
+  }
+  [data-galeo-text] {
+    min-width: 18ch; /* about 24 characters */
+  }
+  /* Among long text it flows with the words, wrapping at the column's edge. */
+  [data-galeo-text] [data-galeo-token='long'] {
+    display: inline;
+  }
+}
 /* Striped rows, kept under a single class so a mark on a row (#79) shows over the stripe. */
 :where(tbody tr:nth-child(2n)) {
   background: color-mix(in srgb, var(--galeo-color-code-bg) 70%, transparent);

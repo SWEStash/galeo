@@ -8,6 +8,7 @@ import { callouts } from './callouts';
 import { frontmatterBlock } from './frontmatter';
 import type { Highlighter } from './highlighter';
 import { ID_PREFIX } from '../../../shared/markdown/ids';
+import { markTables } from './tables';
 import { articleParser } from '../../../shared/markdown/parser';
 import { compactUrl, isLocalReference, isNetworkPathReference } from '../../../shared/markdown/urls';
 import { countWords } from '../../../shared/words';
@@ -328,6 +329,7 @@ export function createRenderer({ cacheEntries = 16 }: { cacheEntries?: number } 
       .use(rehypeSlug, { prefix: ID_PREFIX })
       .use(callouts)
       .use(annotate(collected))
+      .use(markTables)
       .use(diagramPlaceholders);
     const tree = (await parse.run(parse.parse(text))) as Root;
     const words = proseWords(tree);

@@ -23,6 +23,12 @@ In edit mode, ticking a box changes the editor's text instead ([Editing](editing
 A link to a file that doesn't exist has a wavy red underline and says "File not
 found"; the marks are checked again whenever the document changes.
 
+## Tables
+
+In a table with many columns, names in inline code and links that show a URL or a path stay on one line up to
+32 characters, and longer ones wrap. Columns of long text keep a readable width; after that the table
+scrolls sideways.
+
 ## Diagrams, math and images
 
 Math is typeset with the document (KaTeX); Mermaid diagrams draw as you
