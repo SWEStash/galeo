@@ -284,6 +284,12 @@ so in the status bar. Leaving edit mode closes the replace row and keeps find op
   follows). They run *Show rendered / source / split view*, *Toggle wrap*, *Toggle outline* and
   *Toggle follow (logs)*, with the same rules as their keys (no rendered view while editing).
 
+- (v0.13) **Crowded tables** in rendered Markdown and MDX. Inline code, and links whose text is a URL, a path or a
+  file name, stay on one line up to 32 characters; longer ones wrap within about that width, or with the words
+  around them in a cell of long text. A column with a line of over 64 characters of words is at least about 24
+  characters wide; a label that wraps once or twice doesn't widen its column. Only then does the table scroll
+  sideways. A PDF fits tables to the page by its own rules (§6).
+
 ### F11 — Links and navigation
 
 - Click a relative link to a supported file → navigates **in the same tab**, with per-tab
