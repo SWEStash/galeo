@@ -74,5 +74,6 @@ export class SpellChecker {
       this.session.setSpellCheckerLanguages(systemLanguages.filter((language) => offered.has(language)));
     }
     this.session.setSpellCheckerEnabled(true);
+    ((globalThis as { __spell?: string[] }).__spell ??= []).push(`${Math.round(performance.now())} want system=${systemLanguages.join()} available=${this.session.availableSpellCheckerLanguages.length}`);
   }
 }

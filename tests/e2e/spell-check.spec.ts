@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { pressInMain } from '../helpers/keys';
+import { execSync } from 'node:child_process';
 import { appDirs, launchApp, removeTempHome, tempHome } from '../helpers/launch';
 import { saveFile } from '../helpers/save';
 
@@ -150,5 +151,48 @@ test('with spell check on, only the editor is checked: not the page while readin
   } finally {
     await close();
     removeTempHome(dir);
+  }
+});
+
+const REMEDIES = ['same languages again', 'none, then languages', 'off, then on', 'reload the page'] as const;
+for (const slot of [1, 2, 3]) test(`diag spelling ${slot}`, async () => {
+  test.setTimeout(900_000);
+  for (let launch = 1; launch <= 7; launch++) {
+    const { dir, file } = home({ spell: true });
+    const { app, window, close } = await launchApp(['--', file], { home: dir, env: { GALEO_TEST_MENU_CHOICE: 'none' } });
+    try {
+      await startEditing(app, window);
+      const marks = async (ms: number) => {
+        const start = Date.now();
+        while (Date.now() - start < ms) {
+          if ((await menuAfterTyping(app, window, 'recieve'))?.includes('Add to dictionary')) return Date.now() - start;
+          await window.waitForTimeout(700);
+        }
+        return null;
+      };
+      const say = (what: string) => console.log(`DIAG ${slot}.${launch} ${what}`);
+      const log = () => app.evaluate(({ session, app: a }) => `${JSON.stringify((globalThis as { __spell?: string[] }).__spell)} langs=${session.defaultSession.getSpellCheckerLanguages().join()} on=${session.defaultSession.isSpellCheckerEnabled()} pref=${a.getPreferredSystemLanguages().join()} en=${session.defaultSession.availableSpellCheckerLanguages.filter((l) => l.startsWith('en')).join()} now=${Math.round(performance.now())}`);
+      const first = await marks(8000);
+      say(`first: ${first === null ? 'NOTHING' : `${first} ms`}`);
+      say(await log());
+      if (first !== null) continue;
+      if (process.platform === 'win32') say(`hosts: ${execSync('tasklist', { encoding: 'utf8' }).split('\n').filter((l) => /spell/i.test(l)).join('|') || 'none'}`);
+      for (const remedy of REMEDIES) {
+        if (remedy === 'reload the page') { await window.reload(); await window.waitForTimeout(1500); if (!(await editor(window).isVisible())) await pressInMain(app, window, 'E'); await window.waitForTimeout(500); }
+        else await app.evaluate(async ({ session }, how) => {
+          const s = session.defaultSession; const langs = s.getSpellCheckerLanguages();
+          if (how === 'none, then languages') { s.setSpellCheckerLanguages([]); await new Promise((r) => setTimeout(r, 200)); }
+          if (how === 'off, then on') { s.setSpellCheckerEnabled(false); await new Promise((r) => setTimeout(r, 200)); s.setSpellCheckerEnabled(true); return; }
+          s.setSpellCheckerLanguages(langs);
+        }, remedy);
+        const after = await marks(5000).catch((e: Error) => `error ${e.message.slice(0, 80)}`);
+        say(`${remedy}: ${after ?? 'nothing'}`);
+        if (after !== null) break;
+      }
+      say(await log());
+    } finally {
+      await close();
+      removeTempHome(dir);
+    }
   }
 });
