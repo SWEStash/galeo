@@ -95,16 +95,16 @@ installed as npm packages. They are plain assets with no code and change rarely.
 
 | Package | Version | Licence | Last publish | Role / notes |
 |---|---|---|---|---|
-| `typescript` | 7.0.x | Apache-2.0 | 2026-09-25 | Type checking only (`tsc -b` over per-folder project references; it emits nothing but declarations into the ignored `out/tsc/`), native compiler. Fallback: 6.0.3 if a tool needs the JS compiler API (TS 7 does not ship it) |
+| `typescript` | 7.1.x | Apache-2.0 | 2026-12-17 | Type checking only (`tsc -b` over per-folder project references; it emits nothing but declarations into the ignored `out/tsc/`), native compiler. Fallback: 6.0.3 if a tool needs the JS compiler API (TS 7 does not ship it) |
 | `@types/node` | 24.x | MIT | 2026-09 | Node API types for `main`/`preload`, pinned to the Node 24 major. Electron depends on it transitively; listed explicitly so the typecheck doesn't rest on a transitive package (added 2026-09-26) |
 | `@types/react`, `@types/react-dom` | 19.3.x | MIT | 2026-09 | React types (React ships none) for the renderer typecheck (added 2026-09-26) |
-| `vite` | 8.4.x | MIT | 2026-11-26 | Builds all four bundles: main and preload (library/SSR builds), renderer, worker (ADR-008). A small own dev script (`scripts/dev.mjs`) restarts Electron when main or preload rebuild |
-| `@vitejs/plugin-react` | 6.3.x | MIT | 2026-09 | JSX + fast refresh for Vite 8 (1 dependency; its Babel/compiler peers are optional and not used) |
+| `vite` | 8.4.x | MIT | 2026-12-24 | Builds all four bundles: main and preload (library/SSR builds), renderer, worker (ADR-008). A small own dev script (`scripts/dev.mjs`) restarts Electron when main or preload rebuild |
+| `@vitejs/plugin-react` | 6.4.x | MIT | 2026-12-22 | JSX + fast refresh for Vite 8 (1 dependency; its Babel/compiler peers are optional and not used) |
 | `electron-builder` | 26.18.x | MIT | 2026-09-26 | Packaging: `.deb` (official) + AppImage (secondary), and unsigned macOS `.dmg`/`.zip` and Windows NSIS installer and portable previews. **Verified**: its configuration schema has `electronFuses` (fuses at package time, SR-08), and its v26 `.deb` post-install installs an AppArmor `userns` profile on Ubuntu 24.04+. Its `tar` is forced to 8.0.5 by `overrides` in `package.json` (2026-12-02): advisories affect every `tar` up to 8.0.1, and electron-builder and node-gyp still ask for `^7.5.7`. galeo's packaging calls only tar 8-compatible code (`app-builder-lib` extracts a `.tar.*` Electron archive with `extract({ file })`); node-gyp's streaming extract, which tar 8 breaks, never runs (`npmRebuild: false`, no native modules). Drop the override once electron-builder takes `tar` 8 |
 | `@electron/fuses` | 2.1.x | MIT | 2026-06-29 | Reading fuses back from the packaged binary in CI (SR-08) |
 | `happy-dom` | 21.0.x | MIT | 2026-09 | DOM environment for the `renderer` vitest project. Lighter and faster than jsdom; renderer tests are unit-level, so its missing layout APIs don't matter (added 2026-09-26) |
 | `vitest` | 5.1.x | MIT | 2026-11-02 | Unit and renderer tests (Node ≥ 22.12; the project pins Node 24) |
-| `@playwright/test` | 1.65.x | Apache-2.0 | 2026-11-05 | End-to-end tests via Playwright's Electron support (`_electron`, which Playwright labels experimental) |
+| `@playwright/test` | 1.66.x | Apache-2.0 | 2026-12-17 | End-to-end tests via Playwright's Electron support (`_electron`, which Playwright labels experimental) |
 | `@axe-core/playwright` | 4.14.x | MPL-2.0 (dev only) | 2026-09-02 | Accessibility checks in end-to-end tests |
 | `husky`, `@commitlint/cli`, `@commitlint/config-conventional` | 9.1 / 21.3 / 21.3 | MIT | 2026-11 | Commit hooks + Conventional Commits |
 
