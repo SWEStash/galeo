@@ -27,7 +27,7 @@ interface ProfileCatalogDeps {
 type NameRefusal = NameProblem | 'taken';
 
 type Created = { ok: true; profile: Profile } | { ok: false; reason: NameRefusal };
-type Updated = Created | { ok: false; reason: 'invalid-file'; notice: SettingsNotice };
+type Updated = { ok: true; profile: Profile; renamed: boolean } | { ok: false; reason: NameRefusal } | { ok: false; reason: 'invalid-file'; notice: SettingsNotice };
 
 /**
  * The profiles on disk (ADR-005): one folder per id under `profiles/` in the config directory,
@@ -61,7 +61,10 @@ export class ProfileCatalog {
     return { ok: true, profile: { id, name: valid.name, accent } };
   }
 
-  /** Renames or recolours, re-reading the file first; an invalid hand edit is left as it is (SR-17). */
+  /**
+   * Renames or recolours, re-reading the file first; an invalid hand edit is left as it is (SR-17).
+   * `renamed` compares with the name in that file: the app's own copy may already have the new one, from its watcher.
+   */
   async update(id: string, change: { name?: string; accent?: string }): Promise<Updated> {
     requireId(id);
     if (id !== DEFAULT_PROFILE && !(await this.folders()).includes(id)) throw new Error(`no such profile ${id}`);
@@ -71,13 +74,18 @@ export class ProfileCatalog {
       if (!valid.ok) return valid;
       name = valid.name;
     }
-    const updated = await this.file(id).update((value) => ({
-      ...value,
-      ...(name === undefined ? {} : { name }),
-      ...(change.accent === undefined ? {} : { accent: change.accent }),
-    }));
+    let before = id;
+    const updated = await this.file(id).update((value) => {
+      before = toProfile(id, value).name;
+      return {
+        ...value,
+        ...(name === undefined ? {} : { name }),
+        ...(change.accent === undefined ? {} : { accent: change.accent }),
+      };
+    });
     if (updated.notice) return { ok: false, reason: 'invalid-file', notice: updated.notice };
-    return { ok: true, profile: toProfile(id, updated.value) };
+    const profile = toProfile(id, updated.value);
+    return { ok: true, profile, renamed: profile.name !== before };
   }
 
   /** Deletes the profile's settings and session. The user's documents are never touched (UX F5). */

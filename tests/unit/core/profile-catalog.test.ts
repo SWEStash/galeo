@@ -105,8 +105,18 @@ describe('ProfileCatalog.update', () => {
     const path = `${CONFIG}/profiles/acme/profile.json`;
     const { fs, catalog } = setup({ [path]: profileJson({ name: 'Acme', settings: { fontSize: 18 } }) });
     const result = await catalog.update('acme', { name: ' Acme EU ', accent: '#335577' });
-    expect(result).toEqual({ ok: true, profile: { id: 'acme', name: 'Acme EU', accent: '#335577' } });
+    expect(result).toEqual({ ok: true, profile: { id: 'acme', name: 'Acme EU', accent: '#335577' }, renamed: true });
     expect(await read(fs, path)).toEqual({ schemaVersion: 1, name: 'Acme EU', accent: '#335577', settings: { fontSize: 18 } });
+  });
+
+  it('says whether the name in the file changed', async () => {
+    const { catalog } = setup({ [`${CONFIG}/profiles/acme/profile.json`]: profileJson({ name: 'Acme' }) });
+    expect(await catalog.update('acme', { name: 'Acme', accent: '#335577' })).toMatchObject({ ok: true, renamed: false });
+    expect(await catalog.update('acme', { accent: '#1a7f5a' })).toMatchObject({ ok: true, renamed: false });
+    expect(await catalog.update('acme', { name: 'Acme EU' })).toMatchObject({ ok: true, renamed: true });
+    // Without a file, a profile goes by its id.
+    expect(await catalog.update('default', { name: 'default' })).toMatchObject({ ok: true, renamed: false });
+    expect(await catalog.update('default', { name: 'Personal' })).toMatchObject({ ok: true, renamed: true });
   });
 
   it('leaves an invalid hand edit untouched and reports it', async () => {
