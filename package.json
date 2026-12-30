@@ -72,7 +72,7 @@
     "micromark-extension-math": {
       "katex": "$katex"
     },
-    "tar": "8.0.5"
+    "tar": "8.2.1"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
