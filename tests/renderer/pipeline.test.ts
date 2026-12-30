@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRenderer, SHIKI_MAX_BLOCK_CHARS } from '../../src/renderer/worker/pipeline/render';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRenderer, SHIKI_MAX_BLOCK_CHARS, SHIKI_MAX_UNTIMED_LINE_CHARS } from '../../src/renderer/worker/pipeline/render';
 
 const fixture = (name: string) =>
   readFileSync(path.resolve(import.meta.dirname, '../fixtures/docs', name), 'utf8');
@@ -195,6 +195,26 @@ describe('Markdown pipeline', () => {
   it('shows code in an unknown language as plain text', async () => {
     const doc = dom((await render.markdown('```nosuchlang\nplain words\n```\n')).html);
     expect(doc.querySelector('pre code')?.textContent?.trimEnd()).toBe('plain words');
+  });
+
+  describe('on a machine so slow that a second passes at every look at the clock', () => {
+    beforeEach(() => {
+      let now = 0;
+      vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
+    });
+    const coloured = (doc: DocumentFragment) => [...doc.querySelectorAll('pre.shiki span[style]')].map((span) => span.textContent);
+
+    it('still colours all of an ordinary code block', async () => {
+      const doc = dom((await createRenderer().markdown('```ts\nconst a = 1;\nconst b = 2;\n```\n')).html);
+      expect(coloured(doc).filter((text) => text === 'const')).toHaveLength(2);
+    });
+
+    it('stops colouring a very long line rather than spend the render budget on it', async () => {
+      const line = 'const a = 1; '.repeat(Math.ceil(SHIKI_MAX_UNTIMED_LINE_CHARS / 13) + 1);
+      const doc = dom((await createRenderer().markdown(`\`\`\`ts\n${line}\n\`\`\`\n`)).html);
+      expect(coloured(doc)).not.toContain('const');
+      expect(doc.querySelector('pre.shiki code')?.textContent?.trim()).toBe(line.trim());
+    });
   });
 
   it('leaves code blocks over the size limit unhighlighted', async () => {

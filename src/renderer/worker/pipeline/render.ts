@@ -2,6 +2,7 @@ import type { Element, Properties, Root } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
 import rehypeSlug from 'rehype-slug';
 import rehypeStringify from 'rehype-stringify';
+import type { ShikiTransformer } from 'shiki/core';
 import { unified } from 'unified';
 import { classesOf, eachElement, textOf } from '../../../shared/markdown/hast';
 import { callouts } from './callouts';
@@ -16,6 +17,13 @@ import type { WorkerFormat } from '../../../shared/formats';
 
 /** Code blocks longer than this are shown without highlighting (ADR-003: ~200 KB). */
 export const SHIKI_MAX_BLOCK_CHARS = 200_000;
+
+/**
+ * Shiki leaves the rest of a line uncoloured after 500 ms, so a slow or busy machine lost colours in
+ * ordinary code, and the cache kept it that way. A line up to this long takes about 0.1 s, so its block has no
+ * time limit; longer ones (minified code) can take many seconds, and keep Shiki's.
+ */
+export const SHIKI_MAX_UNTIMED_LINE_CHARS = 5_000;
 
 /** KaTeX limits against expansion bombs (SR-03); `trust: false` keeps `\href` and friends inert. */
 const KATEX_OPTIONS = { trust: false, maxExpand: 1000, maxSize: 50, throwOnError: false, strict: 'ignore' } as const;
@@ -152,6 +160,13 @@ function remotePlaceholder(url: string): Element {
     children: [{ type: 'text', value: `Remote content blocked (${host})` }],
   };
 }
+
+/** Lifts Shiki's time limit per line from a block without very long lines. */
+const untimeOrdinaryLines: ShikiTransformer = {
+  preprocess(code, options) {
+    if (code.split('\n').every((line) => line.length <= SHIKI_MAX_UNTIMED_LINE_CHARS)) options.tokenizeTimeLimit = 0;
+  },
+};
 
 function unhighlightIfHuge(pre: Element): void {
   const code = pre.children[0];
@@ -346,7 +361,7 @@ export function createRenderer({ cacheEntries = 16 }: { cacheEntries?: number } 
       })));
       finish
         .use(noteCodeLines(collected))
-        .use(() => rehypeShiki(highlighter, { themes, colorReplacements, defaultColor: false, lazy: true, fallbackLanguage: 'text' }))
+        .use(() => rehypeShiki(highlighter, { themes, colorReplacements, defaultColor: false, lazy: true, fallbackLanguage: 'text', transformers: [untimeOrdinaryLines] }))
         .use(restoreCodeLines(collected));
     }
     const html = finish.use(rehypeStringify).stringify((await finish.run(tree)) as Root);
