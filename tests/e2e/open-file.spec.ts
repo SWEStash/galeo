@@ -20,6 +20,8 @@ const picking = (files: string[]) => ({ env: { GALEO_TEST_OPEN_FILES: files.join
 async function menuAction(window: Page, opener: string, name: string) {
   await window.getByTestId(opener).click();
   await window.getByRole('menuitem', { name }).click();
+  // Used while it still animates in, a menu stays until that ends; the next one opened would show beside it.
+  await expect(window.getByRole('menu')).toHaveCount(0);
 }
 
 test('Ctrl+O opens each picked file in a tab of the window', async () => {
